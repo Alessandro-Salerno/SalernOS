@@ -1,0 +1,28 @@
+#! /bin/sh
+
+name=dmenu
+version=5.3
+revision=1
+tarball_url="https://dl.suckless.org/tools/dmenu-${version}.tar.gz"
+tarball_blake2b="fd76b0b11a153f98dd58ec888820bc8a0ebc67f814cdf2d13a35ea3addcc3ad423bb9b2f4f73897cf6293e61a507900e7b7fec65e4f0acd15cc8e425f5506faa"
+hostdeps="gcc pkg-config"
+deps="core-libs libx11 libxft libxinerama fontconfig freetype2"
+
+configure() {
+    cp -rp "${source_dir}"/. ./
+}
+
+build() {
+    make -j${parallelism} \
+        CC=${OS_TRIPLET}-gcc \
+        PREFIX=${prefix} \
+        X11INC=${sysroot_dir}${prefix}/include \
+        X11LIB=${sysroot_dir}${prefix}/lib \
+        FREETYPEINC=${sysroot_dir}${prefix}/include/freetype2
+}
+
+package() {
+    make install DESTDIR="${dest_dir}" PREFIX=${prefix}
+
+    post_package_strip
+}

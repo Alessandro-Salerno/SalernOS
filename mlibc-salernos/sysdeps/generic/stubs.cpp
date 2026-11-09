@@ -53,17 +53,6 @@ namespace mlibc {
 
 #ifndef MLIBC_BUILDING_RTLD
 
-int sys_link(const char *old_path, const char *new_path) {
-    STUB_OK
-}
-
-int sys_linkat(int         olddirfd,
-               const char *old_path,
-               int         newdirfd,
-               const char *new_path,
-               int         flags) {
-    STUB_OK
-}
 
 int sys_fchmodat(int fd, const char *pathname, mode_t mode, int flags) {
     STUB_OK
@@ -232,18 +221,6 @@ int sys_signalfd_create(sigset_t mask, int flags, int *fd) {
 }
 
 int sys_getgroups(size_t size, gid_t *list, int *_ret) {
-    STUB_ENOSYS
-}
-
-int sys_mount(const char   *source,
-              const char   *target,
-              const char   *fstype,
-              unsigned long flags,
-              const void   *data) {
-    STUB_ENOSYS
-}
-
-int sys_umount2(const char *target, int flags) {
     STUB_ENOSYS
 }
 

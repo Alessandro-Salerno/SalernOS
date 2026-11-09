@@ -43,7 +43,7 @@ alias fixsize="sync_winsize; export_winsize"
 export PS1="${TEAL}\w ${AMBER}=>${RESET} "
 export PS2="${GRAY}..${RESET} "
 
-export EDITOR="vi"
+export EDITOR="vim"
 export PAGER="less"
 export LESS="-R"
 

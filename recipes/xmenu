@@ -1,0 +1,30 @@
+#! /bin/sh
+
+name=xmenu
+version=4.6.1
+revision=1
+tarball_url="https://github.com/phillbush/xmenu/archive/v${version}/xmenu-${version}.tar.gz"
+tarball_blake2b="41301ddfdd82696e5b68aa7d500733ac6448b5667a6bf456c9d8c209c3d85fcc342f1f44d1d8e05e1c942670d9ddd682d003fed52301f3869421a62c73fa1a55"
+hostdeps="gcc pkg-config"
+deps="core-libs libx11 libxft libxinerama fontconfig freetype2 imlib2"
+
+configure() {
+    cp -rp "${source_dir}"/. ./
+}
+
+build() {
+    make -j${parallelism} \
+        CC=${OS_TRIPLET}-gcc \
+        PREFIX=${prefix} \
+        LOCALINC=${sysroot_dir}${prefix}/include \
+        LOCALLIB=${sysroot_dir}${prefix}/lib \
+        X11INC=${sysroot_dir}${prefix}/include \
+        X11LIB=${sysroot_dir}${prefix}/lib \
+        FREETYPEINC=${sysroot_dir}${prefix}/include/freetype2
+}
+
+package() {
+    make install DESTDIR="${dest_dir}" PREFIX=${prefix}
+
+    post_package_strip
+}

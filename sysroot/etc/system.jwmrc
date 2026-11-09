@@ -2,15 +2,61 @@
 <JWM>
     <!-- The root menu. -->
     <RootMenu onroot="0">
-        <Program label="Terminal">xterm -title "XTerm" -n "XTerm" -fa "DejaVu Sans Mono" -fs 12 -sl 8192 -bg "#F2ECE1" -fg "#332F2B" -cr "#C05C34" -e "cd /root; bash"</Program>
-        <Program label="File Manager">xterm -title "nnn" -n "nnn" -fa "DejaVu Sans Mono" -fs 12 -bg "#F2ECE1" -fg "#332F2B" -cr "#C05C34" -e nnn</Program>
-        <Menu label="Applications">
-            <Program label="xeyes">xeyes</Program>
+        <Program label="Terminal">xterm -title "XTerm" -n "XTerm" -fa "DejaVu Sans Mono" -fs 12 -sl 8192 -bg "#F2ECE1" -fg "#332F2B" -cr "#C05C34" -e bash -c "cd /root; exec bash"</Program>
+        <Program label="File Manager">xfiles /root</Program>
+        <Program label="Run Application...">dmenu_run -fn "DejaVu Sans Mono:size=12" -nb "#EFE7DA" -nf "#332F2B" -sb "#C05C34" -sf "#FFF6EC"</Program>
+        <Separator/>
+        <!-- Terminal applications inherit the XTerm resources loaded at startup. -->
+        <Menu label="Editors">
+            <Program label="Nano">cd /root &amp;&amp; xterm -title "Nano" -e nano</Program>
+            <Program label="Vim">cd /root &amp;&amp; xterm -title "Vim" -e vim</Program>
+        </Menu>
+        <Menu label="Development">
+            <Program label="Python Console">cd /root &amp;&amp; PYTHONHASHSEED=0 xterm -title "Python" -e python</Program>
+            <Program label="Terminal Multiplexer (mtm)">cd /root &amp;&amp; xterm -title "mtm" -e mtm</Program>
+        </Menu>
+        <Menu label="Games">
+            <Program label="LibreQuake">quakespasm -basedir /usr/share/games/quake</Program>
+            <Menu label="Card Games">
+                <Program label="Canfield">canfield</Program>
+                <Program label="FreeCell">freecell</Program>
+                <Program label="Golf">golf</Program>
+                <Program label="Solitaire">solitaire</Program>
+                <Program label="Spider">spider</Program>
+                <Program label="Thornq">thornq</Program>
+            </Menu>
+            <Menu label="Puzzles">
+                <Program label="Mastermind">mastermind</Program>
+                <Program label="Merlin">merlin</Program>
+                <Program label="Minesweeper">minesweeper</Program>
+                <Program label="Pegged">pegged</Program>
+                <Program label="Penguins">penguins</Program>
+                <Program label="Taipei">taipei</Program>
+                <Program label="Taipei Layout Editor">taipedit</Program>
+            </Menu>
+        </Menu>
+        <Menu label="Desktop Utilities">
+            <Program label="Eyes">xeyes</Program>
+            <Program label="OpenGL Gears">glxgears</Program>
+            <Program label="X Event Viewer">xev</Program>
+            <Program label="List X Fonts">xterm -title "X Fonts" -hold -e xlsfonts</Program>
+            <Program label="Reload Desktop Resources">xrdb -merge /etc/X11/Xresources</Program>
+        </Menu>
+        <Menu label="System Information">
+            <!-- Keep command output visible until the user closes the window. -->
+            <Program label="System Overview">xterm -title "System Overview" -hold -e neofetch</Program>
+            <Program label="Kernel Information">xterm -title "Kernel Information" -hold -e uname -a</Program>
+            <Program label="Disk Usage">xterm -title "Disk Usage" -hold -e df -h</Program>
+            <Program label="X Settings">xterm -title "X Settings" -hold -e xset q</Program>
+            <Program label="Window Information (Select a Window)">xterm -title "Window Information" -hold -e xwininfo</Program>
+            <Program label="Window Properties (Select a Window)">xterm -title "Window Properties" -hold -e xprop</Program>
         </Menu>
         <Separator/>
         <Restart label="Restart WM" icon="reload"/>
         <Exit label="Exit" confirm="true" icon="exit"/>
     </RootMenu>
+
+    <StartupCommand>xrdb -merge /etc/X11/Xresources</StartupCommand>
 
     <!-- Options for program groups. -->
     <Group>
@@ -130,7 +176,7 @@
     <Key mask="A" key="Tab">nextstacked</Key>
     <Key mask="CA" key="q">close</Key>
     <Key mask="A" key="#">desktop#</Key>
-    <Key mask="C" key="Return">root:0</Key>
+    <Key mask="C" key="space">root:0</Key>
     <Key mask="A" key="F2">window</Key>
     <Key mask="A" key="F10">maximize</Key>
     <Key mask="A" key="Right">rdesktop</Key>

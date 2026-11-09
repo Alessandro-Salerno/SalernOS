@@ -4,13 +4,14 @@ mkdir -p /var/log
 mkdir -p /var/cache/fontconfig
 
 # Configuration
-CONFIG_DEBUG_ON=/var/log/xsession.log
-CONFIG_WM_WAIT=1
-CONFIG_WM_PATH=jwm
+CONFIG_DISPLAY=${1:-:0}
+CONFIG_DEBUG_ON=/var/log/xsession${CONFIG_DISPLAY#:}.log
+CONFIG_WM_PATH=${2:-jwm}
 CONFIG_CURSOR_SIZE=32
 CONFIG_CURSOR_THEME=Adwaita
 CONFIG_FONT_DIR=/usr/share/fonts/dejavu
 
+export DISPLAY=${CONFIG_DISPLAY}
 export FONTCONFIG_PATH=/etc/fonts
 export XCURSOR_SIZE=${CONFIG_CURSOR_SIZE}
 export XCURSOR_THEME=${CONFIG_CURSOR_THEME}
@@ -25,5 +26,11 @@ if command -v mkfontscale > /dev/null 2>&1; then
     fi
 fi
 
-Xorg -dumbSched > ${CONFIG_DEBUG_ON} 2> ${CONFIG_DEBUG_ON} &
-(sleep ${CONFIG_WM_WAIT} && ${CONFIG_WM_PATH} > ${CONFIG_DEBUG_ON} 2> ${CONFIG_DEBUG_ON}) &
+Xorg ${CONFIG_DISPLAY} -dumbSched > ${CONFIG_DEBUG_ON} 2> ${CONFIG_DEBUG_ON} &
+
+# This shell is the session leader: exiting would take the controlling
+# terminal away from Xorg, so it becomes the window manager instead
+while [ ! -S /tmp/.X11-unix/X${CONFIG_DISPLAY#:} ]; do
+    sleep 0.1
+done
+exec ${CONFIG_WM_PATH} > ${CONFIG_DEBUG_ON} 2> ${CONFIG_DEBUG_ON}

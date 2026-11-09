@@ -1,2 +1,2 @@
 target remote localhost:1234
-file iso_root/boot/vmsalernos
+file ../iso_root/boot/vmsalernos

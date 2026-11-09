@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include <errno.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -10,45 +11,16 @@
 #define NUM_THREADS  4
 #define NUM_CHILDREN 2
 
-volatile sig_atomic_t waiting_signal[NUM_THREADS] = {0};
-volatile sig_atomic_t signal_flags[NUM_THREADS]   = {0};
-volatile sig_atomic_t child_signal_received       = 0;
-volatile int          siglock                     = 0;
-
-void acquire(volatile int *lock) {
-    while (1) {
-        // this is before the spinning since hopefully the lock is uncontended
-        if (!__atomic_exchange_n(lock, 1, __ATOMIC_ACQUIRE)) {
-            return;
-        }
-        // spin with no ordering constraints
-        while (__atomic_load_n(lock, __ATOMIC_RELAXED)) {
-        }
-    }
-}
-
-void release(volatile int *lock) {
-    __atomic_store_n(lock, 0, __ATOMIC_RELEASE);
-}
+static _Thread_local volatile sig_atomic_t received_signal;
+static int                                 signal_flags[NUM_THREADS];
 
 void signal_handler(int signo) {
-    acquire(&siglock);
-    fprintf(stderr, "[HANDLER] recevied signal %d\n", signo);
-    int i;
-    for (i = 0; i < NUM_THREADS; ++i) {
-        if (waiting_signal[i] == signo) {
-            signal_flags[i]   = signo;
-            waiting_signal[i] = 0;
-            break;
-        }
-    }
-    child_signal_received = 1;
-    release(&siglock);
-    fprintf(stderr, "signal_flags[%d] = %d\n", i, signo);
+    received_signal = signo;
 }
 
 void *thread_func(void *arg) {
-    int      id = *(int *)arg;
+    int id          = *(int *)arg;
+    received_signal = 0;
     sigset_t blockset;
     sigemptyset(&blockset);
     sigaddset(&blockset, SIGUSR1);
@@ -68,8 +40,7 @@ void *thread_func(void *arg) {
     }
 
     // Send signal to self (thread)
-    int sig            = (id % 2 == 0) ? SIGUSR1 : SIGUSR2;
-    waiting_signal[id] = sig;
+    int sig = (id % 2 == 0) ? SIGUSR1 : SIGUSR2;
     fprintf(stderr, "sending signal %d to thread %d\n", sig, id);
     if (pthread_kill(pthread_self(), sig) != 0) {
         perror("pthread_kill");
@@ -87,17 +58,18 @@ void *thread_func(void *arg) {
 
     // Wait for signal handler to set flag
     fprintf(stderr, "waiting for signal_flags[%d] to be %d\n", id, sig);
-    while (signal_flags[id] != sig) {
+    while (received_signal != sig) {
         // Busy-wait (no sleep/pause allowed)
     }
+    signal_flags[id] = received_signal;
     fprintf(stderr, "done waiting, signal_flags[%d] = %d\n", id, sig);
 
     return NULL;
 }
 
 void setup_sigaction(void (*handler)(int)) {
-    struct sigaction sa;
-    sa.sa_handler = handler;
+    struct sigaction sa = {0};
+    sa.sa_handler       = handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
     if (sigaction(SIGUSR1, &sa, NULL) == -1) {
@@ -118,8 +90,16 @@ void child_process(int group) {
 
     setup_sigaction(signal_handler);
 
+    sigset_t unblock;
+    sigemptyset(&unblock);
+    sigaddset(&unblock, SIGUSR1);
+    if (sigprocmask(SIG_UNBLOCK, &unblock, NULL) != 0) {
+        perror("sigprocmask (child unblock)");
+        _exit(1);
+    }
+
     // Wait for signal to be received
-    while (!child_signal_received) {
+    while (received_signal != SIGUSR1) {
         // Busy-wait
     }
 
@@ -169,11 +149,10 @@ int main(void) {
     }
 
     pid_t children[NUM_CHILDREN];
-    pid_t child_pgids[NUM_CHILDREN];
 
     printf("[main] Forking %d child processes...\n", NUM_CHILDREN);
-    child_signal_received = 0;
-    int pgid              = 0;
+    received_signal = 0;
+    pid_t pgid      = 0;
     for (int i = 0; i < NUM_CHILDREN; ++i) {
         pid_t pid = fork();
         if (pid == -1) {
@@ -186,32 +165,54 @@ int main(void) {
                 pgid = pid;
             }
             children[i] = pid;
-            pid_t pgid  = getpgid(pid);
-            if (pgid == -1) {
-                perror("getpgid");
+            if (setpgid(pid, pgid) != 0) {
+                perror("setpgid (parent)");
                 return 1;
             }
-            child_pgids[i] = pgid;
         }
     }
 
-    // Send SIGUSR1 to each child's process group
-    printf("[main] Sending SIGUSR1 to child PGID...\n");
+    pid_t parent_group = getpgid(getppid());
+    if (parent_group == -1 || pgid <= 1 || pgid == getpgrp() ||
+        pgid == parent_group) {
+        fprintf(stderr, "[main] Refusing unsafe target group %d\n", pgid);
+        return 1;
+    }
+    for (int i = 0; i < NUM_CHILDREN; ++i) {
+        pid_t actual_group = getpgid(children[i]);
+        if (actual_group != pgid) {
+            fprintf(stderr,
+                    "[main] Child %d belongs to group %d, expected %d\n",
+                    children[i],
+                    actual_group,
+                    pgid);
+            return 1;
+        }
+    }
+
+    printf("[main] Sending SIGUSR1 to PGID=%d, own PGID=%d, parent PGID=%d\n",
+           pgid,
+           getpgrp(),
+           parent_group);
     if (kill(-pgid, SIGUSR1) != 0) {
         perror("kill to process group");
         return 1;
     }
 
     for (int i = 0; i < NUM_CHILDREN; ++i) {
-        int status = 0;
-        if (waitpid(children[i], &status, 0) == -1) {
+        int   status = 0;
+        pid_t waited;
+        do {
+            waited = waitpid(children[i], &status, 0);
+        } while (waited == -1 && errno == EINTR);
+        if (waited == -1) {
             perror("waitpid");
             return 1;
         }
-        /*if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
             fprintf(stderr, "[main] Child %d exited abnormally\n", children[i]);
             return 1;
-        }*/
+        }
     }
 
     printf("[main] All child processes exited successfully.\n");

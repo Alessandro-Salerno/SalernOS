@@ -98,6 +98,30 @@ diff -urN --no-dereference mlibc-clean/options/ansi/generic/stdio.cpp mlibc-work
  			case 'n': {
  				int *typed_dest = (int *)dest;
  				if (typed_dest)
+diff -urN --no-dereference mlibc-clean/options/posix/generic/netdb.cpp mlibc-workdir/options/posix/generic/netdb.cpp
+--- mlibc-clean/options/posix/generic/netdb.cpp
++++ mlibc-workdir/options/posix/generic/netdb.cpp
+@@ -514,7 +514,17 @@
+ 	__builtin_unreachable();
+ }
+ 
+-const char *hstrerror(int) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++const char *hstrerror(int err) {
++	switch(err) {
++		case HOST_NOT_FOUND:
++			return "Unknown host";
++		case TRY_AGAIN:
++			return "Host name lookup failure";
++		case NO_RECOVERY:
++			return "Unknown server error";
++		case NO_DATA:
++			return "No address associated with name";
++		default:
++			return "Unknown error";
++	}
+ }
 diff -urN --no-dereference mlibc-clean/options/posix/generic/posix_string.cpp mlibc-workdir/options/posix/generic/posix_string.cpp
 --- mlibc-clean/options/posix/generic/posix_string.cpp
 +++ mlibc-workdir/options/posix/generic/posix_string.cpp
@@ -120,3 +144,40 @@ diff -urN --no-dereference mlibc-clean/options/posix/generic/posix_string.cpp ml
  }
  
  // This implementation was taken from musl
+diff -urN --no-dereference mlibc-clean/options/posix/generic/unistd.cpp mlibc-workdir/options/posix/generic/unistd.cpp
+--- mlibc-clean/options/posix/generic/unistd.cpp
++++ mlibc-workdir/options/posix/generic/unistd.cpp
+@@ -263,9 +263,8 @@
+ 	__builtin_unreachable();
+ }
+ 
+-long fpathconf(int, int) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++long fpathconf(int, int name) {
++	return pathconf(nullptr, name);
+ }
+ 
+ int fsync(int fd) {
+@@ -580,6 +579,8 @@
+ 	switch (name) {
+ 	case _PC_NAME_MAX:
+ 		return NAME_MAX;
++	case _PC_PIPE_BUF:
++		return PIPE_BUF;
+ 	default:
+ 		mlibc::infoLogger() << "missing pathconf() entry " << name << frg::endlog;
+ 		errno = EINVAL;
+@@ -1068,7 +1069,11 @@
+ }
+ 
+ int close(int fd) {
+-	return mlibc::sys_close(fd);
++	if(int e = mlibc::sys_close(fd); e) {
++		errno = e;
++		return -1;
++	}
++	return 0;
+ }
+ 
+ unsigned int sleep(unsigned int secs) {

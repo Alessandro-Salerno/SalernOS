@@ -1,0 +1,20 @@
+#! /bin/sh
+
+name=mesa-demos
+version=9.0.0
+revision=1
+tarball_url="https://archive.mesa3d.org/demos/mesa-demos-${version}.tar.xz"
+tarball_blake2b="426211886344e88616670f0da8c71385e0ab86fd7dab60c7a477b165f33d2f7bd5fd9297f1f67c78e60fed5c98ab8851c1bd4ae92a6b0b486fd158196b109eb0"
+hostdeps="gcc"
+deps="core-libs libx11 mesa"
+
+build() {
+    ${OS_TRIPLET}-gcc $TARGET_CFLAGS $TARGET_LDFLAGS \
+        "${source_dir}"/src/xdemos/glxgears.c -o glxgears -lGL -lX11 -lm
+}
+
+package() {
+    install -Dm 755 glxgears "${dest_dir}${prefix}/bin/glxgears"
+
+    post_package_strip
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+
+name=librequake
+version=0.09
+revision=1
+allow_network=yes
+imagedeps="curl unzip"
+
+build() {
+    curl -Lo lite.zip "https://github.com/lavenderdotpet/LibreQuake/releases/download/v${version}-beta/lite.zip"
+    echo "7f598af2732d4ef2528cecc8a9a0a934c90d1fd7ca1fc3ff5b8005ed642160d5be92b423fe4e3b21f67e55c3cd6b1470da2208021c2b92b73b6feed1aa234810  lite.zip" | sha512sum -c
+    rm -rf lite
+    unzip -q lite.zip
+}
+
+package() {
+    mkdir -p "${dest_dir}${prefix}"/share/games/quake/id1
+    cp lite/id1/pak0.pak lite/id1/pak1.pak "${dest_dir}${prefix}"/share/games/quake/id1/
+    mkdir -p "${dest_dir}${prefix}"/share/doc/librequake
+    cp -r lite/id1/docs/. "${dest_dir}${prefix}"/share/doc/librequake/
+}

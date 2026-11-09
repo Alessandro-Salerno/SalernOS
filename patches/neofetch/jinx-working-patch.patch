@@ -1,44 +1,93 @@
-diff -ruN neofetch-clean/neofetch neofetch/neofetch
---- neofetch-clean/neofetch	2022-10-11 23:41:56.059897155 -0300
-+++ neofetch/neofetch	2022-10-11 23:46:14.506561675 -0300
+diff -urN --no-dereference neofetch-clean/neofetch neofetch-workdir/neofetch
+--- neofetch-clean/neofetch
++++ neofetch-workdir/neofetch
 @@ -929,6 +929,7 @@
          AIX)      os=AIX ;;
          IRIX*)    os=IRIX ;;
          FreeMiNT) os=FreeMiNT ;;
-+	salernos) os=salernos ;;
++        salernos) os=SalernOS ;;
  
          Linux|GNU*)
              os=Linux
-@@ -954,6 +955,7 @@
+@@ -954,6 +955,8 @@
      [[ $distro ]] && return
  
      case $os in
-+    	salernos) distro=salernos;;
++        SalernOS) distro=SalernOS ;;
++
          Linux|BSD|MINIX)
              if [[ -f /bedrock/etc/bedrock-release && $PATH == */bedrock/cross/* ]]; then
                  case $distro_shorthand in
-@@ -5288,6 +5290,24 @@
+@@ -1345,6 +1348,9 @@
+ get_title() {
+     user=${USER:-$(id -un || printf %s "${HOME/*\/}")}
+ 
++    # SalernOS has no user database, so 'id -un' only prints the UID.
++    [[ $os == SalernOS && -z $USER ]] && user=${HOME/*\/}
++
+     case $title_fqdn in
+         on) hostname=$(hostname -f) ;;
+         *)  hostname=${HOSTNAME:-$(hostname)} ;;
+@@ -1428,6 +1434,9 @@
+         Haiku)
+             s=$(($(system_time) / 1000000))
+         ;;
++
++        # SalernOS does not expose the boot time to userspace yet.
++        SalernOS) return ;;
+     esac
+ 
+     d="$((s / 60 / 60 / 24)) days"
+@@ -2646,6 +2655,8 @@
+             mem_used="$((mem_used / 1024))"
+         ;;
+ 
++        # SalernOS does not expose memory statistics to userspace yet.
++        SalernOS) return ;;
+     esac
+ 
+     [[ "$memory_percent" == "on" ]] && ((mem_perc=mem_used * 100 / mem_total))
+@@ -3163,6 +3174,13 @@
+     [[ "$SSH_CONNECTION" ]] && term="$SSH_TTY"
+     [[ "$WT_SESSION" ]]     && term="Windows Terminal"
+ 
++    # SalernOS has neither /proc nor ps, so the parent process cannot be
++    # inspected. Use the tty device if it can be resolved, $TERM otherwise.
++    [[ $os == SalernOS && -z "$term" ]] && {
++        term="$(tty 2>/dev/null)"
++        [[ $term == /dev/* ]] || term="$TERM"
++    }
++
+     # Check $PPID for terminal emulator.
+     while [[ -z "$term" ]]; do
+         parent="$(get_ppid "$parent")"
+@@ -5288,6 +5306,29 @@
      #
      # $ascii_distro is the same as $distro.
      case $(trim "$ascii_distro") in
-+    	"salernos"*)
-+            set_colors 4 7
++        "SalernOS"*|"salernos"*)
++            set_colors 166 30 172
 +            read -rd '' ascii_data <<'EOF'
-+
-+${c2}                      .::.
-+                   .:'  .:
-+    *    ${c1}MMM8&&${c2}.::'  .:'
-+       ${c1}MMMM${c2}.::'${c1}&&${c2}  .:'
-+      ${c1}MM${c2}..:'${c1}88&&&&&&
-+     ${c1}M${c2}.:'${c1}MM88&&&&&&
-+    ${c2}.:'${c1}MMMM88&&&&&&       ${c2}*
-+  ${c2}.:'  ${c1}MMMMM88&&&&
-+${c2}.:' * .:'${c1}MMM8&&&'
-+${c2}:'  .:'
-+${c2}'::'                *
-+
++${c1}         ~~~~~~~~~~~~~~
++${c1}       ~~~~~~~~~~~~~~~~~~
++${c1}      ~~~~~~        ~~~~~~
++${c1}      ~~~~~          ~~~~~
++${c1}     ~~~~~~
++${c1}      ~~~~~
++${c3}      ~~~~~~
++${c3}       ~~~~~~~~~~~~~
++${c3}         ~~~~~~~~~~~~~~
++${c3}            ~~~~~~~~~~~~~
++${c3}                    ~~~~~~
++${c2}                     ~~~~~
++${c2}                     ~~~~~~
++${c2}      ~~~~~          ~~~~~
++${c2}      ~~~~~~        ~~~~~~
++${c2}       ~~~~~~~~~~~~~~~~~~
++${c2}         ~~~~~~~~~~~~~~
 +EOF
-+	;;
++        ;;
++
          "AIX"*)
              set_colors 2 7
              read -rd '' ascii_data <<'EOF'

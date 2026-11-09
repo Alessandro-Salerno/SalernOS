@@ -86,7 +86,7 @@ run: salernos.iso
 		-cpu host,+invtsc \
 		-m 16000m \
 		-enable-kvm \
-		-smp cpus=1 \
+		-smp cpus=12 \
 		-no-shutdown \
 		-no-reboot \
 		-debugcon file:/dev/stdout \
@@ -100,13 +100,14 @@ run: salernos.iso
 		-device VGA,vgamem_mb=64,xres=1920,yres=1080 \
 		-display sdl,gl=on \
 
+.PHONY: debug
 debug: salernos.iso
 	qemu-system-x86_64 \
 		-M q35 \
 		-cpu host,+invtsc \
 		-m 16000m \
 		-enable-kvm \
-		-smp cpus=8 \
+		-smp cpus=1 \
 		-no-shutdown \
 		-no-reboot \
 		-debugcon file:/dev/stdout \
@@ -118,7 +119,6 @@ debug: salernos.iso
 		-vga none \
 		-device VGA,vgamem_mb=64,xres=1920,yres=1080 \
 		-display sdl,gl=on \
-		-full-screen \
 		-device nvme,serial=phantom-nvme0 \
 		-S -s
 

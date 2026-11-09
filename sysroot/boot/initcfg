@@ -5,10 +5,10 @@ env SHELL /usr/bin/bash
 env DISPLAY :0
 
 enable $OPT_CLEAR
-tty /dev/tty1 $TTY_TEXT_MODE /usr/bin/bash
+tty /dev/tty1 $TTY_GFX_MODE /usr/bin/bash --noediting /root/.xinit :1 icewm
 tty /dev/tty2 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty3 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty4 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty5 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty6 $TTY_TEXT_MODE /usr/bin/bash
-tty /dev/tty0 $TTY_GFX_MODE /usr/bin/bash --noediting /root/.xinit
+tty /dev/tty0 $TTY_GFX_MODE /usr/bin/bash --noediting /root/.xinit :0 jwm

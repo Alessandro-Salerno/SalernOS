@@ -1,0 +1,28 @@
+XFiles.faceName: DejaVu Sans
+XFiles.faceSize: 10
+XFiles.background: #F2ECE1
+XFiles.foreground: #332F2B
+XFiles.activeBackground: #C05C34
+XFiles.activeForeground: #FFF6EC
+
+xmenu.font: DejaVu Sans:size=10
+xmenu.background: #EFE7DA
+xmenu.foreground: #332F2B
+xmenu.selbackground: #C05C34
+xmenu.selforeground: #FFF6EC
+xmenu.separator: #B3ABA0
+xmenu.border: #A9512C
+xmenu.borderWidth: 1
+
+Xmessage*background: #EFE7DA
+Xmessage*foreground: #332F2B
+Xmessage*Command.background: #DCD6CC
+Xmessage*Command.foreground: #332F2B
+Xmessage*borderColor: #A9512C
+
+XTerm*faceName: DejaVu Sans Mono
+XTerm*faceSize: 12
+XTerm*saveLines: 8192
+XTerm*background: #F2ECE1
+XTerm*foreground: #332F2B
+XTerm*cursorColor: #C05C34

@@ -5,7 +5,7 @@ sysdep_supported_options = {
 	'bsd': true,
 }
 
-rtld_sources += files(
+rtld_dso_sources += files(
 	'generic/generic.cpp',
 	'generic/stubs.cpp'
 )
@@ -105,6 +105,7 @@ if not no_headers
 		'include/salernos/kbd.h',
 		'include/salernos/mouse.h',
 		'include/salernos/devprofile.h',
+		'include/salernos/syscall_str.h',
 		subdir: 'salernos',
 	)
 

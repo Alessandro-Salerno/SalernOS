@@ -1,1 +1,1 @@
-gdb -x ./gdb-startup
+gdb -x ../gdb-startup

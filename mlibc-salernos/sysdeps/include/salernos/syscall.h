@@ -17,7 +17,7 @@
 #define __SALERNOS_SYSCALL_ISATTY        13
 #define __SALERNOS_SYSCALL_FSTATAT       14
 #define __SALERNOS_SYSCALL_TRUNCATE      15
-#define __SALERNOS_SYSCALL_PIPE          16
+#define __SALERNOS_SYSCALL_PIPE2         16
 #define __SALERNOS_SYSCALL_GETPID        17
 #define __SALERNOS_SYSCALL_CLONE         18
 #define __SALERNOS_SYSCALL_EXIT_THREAD   19
@@ -57,6 +57,10 @@
 #define __SALERNOS_SYSCALL_MKDIRAT       53
 #define __SALERNOS_SYSCALL_GETPEERNAME   54
 #define __SALERNOS_SYSCALL_MUNMAP        55
+#define __SALERNOS_SYSCALL_LINKAT        56
+#define __SALERNOS_SYSCALL_RENAMEAT      57
+#define __SALERNOS_SYSCALL_MOUNT         58
+#define __SALERNOS_SYSCALL_UMOUNT2       59
 
 struct __syscall_ret {
     uint64_t ret;

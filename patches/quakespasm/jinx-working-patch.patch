@@ -1,0 +1,34 @@
+diff -urN --no-dereference quakespasm-clean/Quake/sys_sdl_unix.c quakespasm-workdir/Quake/sys_sdl_unix.c
+--- quakespasm-clean/Quake/sys_sdl_unix.c
++++ quakespasm-workdir/Quake/sys_sdl_unix.c
+@@ -340,9 +340,9 @@
+ #else
+ static void Sys_GetBasedir (char *argv0, char *dst, size_t dstsize)
+ {
++	#ifdef PLATFORM_HAIKU
+ 	char	*tmp;
+ 
+-	#ifdef PLATFORM_HAIKU
+ 	if (realpath(argv0, dst) == NULL)
+ 	{
+ 		perror("realpath");
+@@ -357,18 +357,7 @@
+ 		free (tmp);
+ 	}
+ 	#else
+-	if (getcwd(dst, dstsize - 1) == NULL)
+-		Sys_Error ("Couldn't determine current directory");
+-
+-	tmp = dst;
+-	while (*tmp != 0)
+-		tmp++;
+-	while (*tmp == 0 && tmp != dst)
+-	{
+-		--tmp;
+-		if (tmp != dst && *tmp == '/')
+-			*tmp = 0;
+-	}
++	q_strlcpy (dst, "/usr/share/games/quake", dstsize);
+ 	#endif
+ }
+ #endif

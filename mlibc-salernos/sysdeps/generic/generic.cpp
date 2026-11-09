@@ -10,6 +10,7 @@
 #include <mlibc/debug.hpp>
 #include <poll.h>
 #include <salernos/syscall.h>
+#include <salernos/syscall_str.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,11 +27,20 @@
         __builtin_unreachable();                    \
     }
 
+namespace {
+
+// The kernel takes strings with their length
+struct syscall_str sstr(const char *s) {
+    return {s, NULL != s ? strlen(s) : 0};
+}
+
+} // namespace
+
 namespace mlibc {
 
 void sys_libc_log(const char *message) {
-    (void)message;
-    __syscall(__SALERNOS_SYSCALL_TEST, message);
+    struct syscall_str smessage = sstr(message);
+    __syscall(__SALERNOS_SYSCALL_TEST, &smessage);
 }
 
 void sys_libc_panic() {
@@ -83,10 +93,31 @@ int sys_read(int fd, void *buf, size_t count, ssize_t *bytes_read) {
 }
 
 int sys_execve(const char *path, char *const argv[], char *const envp[]) {
+    size_t argc = 0;
+    size_t envc = 0;
+    while (NULL != argv && NULL != argv[argc]) {
+        argc++;
+    }
+    while (NULL != envp && NULL != envp[envc]) {
+        envc++;
+    }
+
+    struct syscall_str spath = sstr(path);
+    struct syscall_str sargv[argc + 1];
+    struct syscall_str senvp[envc + 1];
+    for (size_t i = 0; i < argc; i++) {
+        sargv[i] = sstr(argv[i]);
+    }
+    for (size_t i = 0; i < envc; i++) {
+        senvp[i] = sstr(envp[i]);
+    }
+
     struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_EXECVE,
-                                         path,
-                                         argv,
-                                         envp);
+                                         &spath,
+                                         sargv,
+                                         argc,
+                                         senvp,
+                                         envc);
     return ret.errno;
 }
 
@@ -153,12 +184,13 @@ int sys_stat(fsfd_target  fsfdt,
              int          flags,
              struct stat *statbuf) {
     struct __syscall_ret ret;
+    struct syscall_str   spath = sstr(path);
 
     switch (fsfdt) {
         case fsfd_target::fd: {
             ret = __syscall(__SALERNOS_SYSCALL_FSTATAT,
                             fd,
-                            path,
+                            &spath,
                             statbuf,
                             flags | AT_EMPTY_PATH);
             break;
@@ -166,7 +198,7 @@ int sys_stat(fsfd_target  fsfdt,
         case fsfd_target::path: {
             ret = __syscall(__SALERNOS_SYSCALL_FSTATAT,
                             AT_FDCWD,
-                            path,
+                            &spath,
                             statbuf,
                             flags);
             break;
@@ -174,7 +206,7 @@ int sys_stat(fsfd_target  fsfdt,
         case fsfd_target::fd_path: {
             ret = __syscall(__SALERNOS_SYSCALL_FSTATAT,
                             fd,
-                            path,
+                            &spath,
                             statbuf,
                             flags);
             break;
@@ -192,9 +224,10 @@ int sys_stat(fsfd_target  fsfdt,
 #endif
 
 int sys_openat(int dirfd, const char *path, int flags, mode_t mode, int *fd) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_OPENAT,
+    struct syscall_str   spath = sstr(path);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_OPENAT,
                                          dirfd,
-                                         path,
+                                         &spath,
                                          flags,
                                          mode);
 
@@ -302,8 +335,7 @@ int sys_ftruncate(int fd, size_t size) {
 #ifndef MLIBC_BUILDING_RTLD
 
 int sys_pipe(int *fds, int flags) {
-    (void)flags;
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_PIPE, fds);
+    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_PIPE2, fds, flags);
 
     if (0 != ret.errno) {
         return ret.errno;
@@ -612,7 +644,8 @@ int sys_read_entries(int     fd,
 }
 
 int sys_chdir(const char *path) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_CHDIR, path);
+    struct syscall_str   spath = sstr(path);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_CHDIR, &spath);
 
     if (0 != ret.errno) {
         return ret.errno;
@@ -622,9 +655,10 @@ int sys_chdir(const char *path) {
 }
 
 int sys_faccessat(int dirfd, const char *pathname, int mode, int flags) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_FACCESSAT,
+    struct syscall_str   spath = sstr(pathname);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_FACCESSAT,
                                          dirfd,
-                                         pathname,
+                                         &spath,
                                          mode,
                                          flags);
 
@@ -788,9 +822,10 @@ int sys_readlinkat(int         dirfd,
                    void       *buffer,
                    size_t      max_size,
                    ssize_t    *length) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_READLINKAT,
+    struct syscall_str   spath = sstr(path);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_READLINKAT,
                                          dirfd,
-                                         path,
+                                         &spath,
                                          buffer,
                                          max_size);
 
@@ -810,10 +845,12 @@ int sys_readlink(const char *path,
 }
 
 int sys_symlinkat(const char *target_path, int dirfd, const char *link_path) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_SYMLINKAT,
-                                         target_path,
+    struct syscall_str   starget = sstr(target_path);
+    struct syscall_str   slink   = sstr(link_path);
+    struct __syscall_ret ret     = __syscall(__SALERNOS_SYSCALL_SYMLINKAT,
+                                         &starget,
                                          dirfd,
-                                         link_path);
+                                         &slink);
 
     if (0 != ret.errno) {
         return ret.errno;
@@ -827,9 +864,10 @@ int sys_symlink(const char *target_path, const char *link_path) {
 }
 
 int sys_unlinkat(int fd, const char *path, int flags) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_UNLINKAT,
+    struct syscall_str   spath = sstr(path);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_UNLINKAT,
                                          fd,
-                                         path,
+                                         &spath,
                                          flags);
 
     if (0 != ret.errno) {
@@ -839,8 +877,91 @@ int sys_unlinkat(int fd, const char *path, int flags) {
     return 0;
 }
 
+int sys_linkat(int         olddirfd,
+               const char *old_path,
+               int         newdirfd,
+               const char *new_path,
+               int         flags) {
+    struct syscall_str   sold = sstr(old_path);
+    struct syscall_str   snew = sstr(new_path);
+    struct __syscall_ret ret  = __syscall(__SALERNOS_SYSCALL_LINKAT,
+                                         olddirfd,
+                                         &sold,
+                                         newdirfd,
+                                         &snew,
+                                         flags);
+
+    if (0 != ret.errno) {
+        return ret.errno;
+    }
+
+    return 0;
+}
+
+int sys_link(const char *old_path, const char *new_path) {
+    return sys_linkat(AT_FDCWD, old_path, AT_FDCWD, new_path, 0);
+}
+
+int sys_renameat(int         olddirfd,
+                 const char *old_path,
+                 int         newdirfd,
+                 const char *new_path) {
+    struct syscall_str   sold = sstr(old_path);
+    struct syscall_str   snew = sstr(new_path);
+    struct __syscall_ret ret  = __syscall(__SALERNOS_SYSCALL_RENAMEAT,
+                                         olddirfd,
+                                         &sold,
+                                         newdirfd,
+                                         &snew);
+
+    if (0 != ret.errno) {
+        return ret.errno;
+    }
+
+    return 0;
+}
+
+int sys_rename(const char *old_path, const char *new_path) {
+    return sys_renameat(AT_FDCWD, old_path, AT_FDCWD, new_path);
+}
+
 int sys_rmdir(const char *path) {
     return sys_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);
+}
+
+int sys_mount(const char   *source,
+              const char   *target,
+              const char   *fstype,
+              unsigned long flags,
+              const void   *data) {
+    struct syscall_str   ssource = sstr(source);
+    struct syscall_str   starget = sstr(target);
+    struct syscall_str   sfstype = sstr(fstype);
+    struct __syscall_ret ret     = __syscall(__SALERNOS_SYSCALL_MOUNT,
+                                         &ssource,
+                                         &starget,
+                                         &sfstype,
+                                         flags,
+                                         data);
+
+    if (0 != ret.errno) {
+        return ret.errno;
+    }
+
+    return 0;
+}
+
+int sys_umount2(const char *target, int flags) {
+    struct syscall_str   starget = sstr(target);
+    struct __syscall_ret ret     = __syscall(__SALERNOS_SYSCALL_UMOUNT2,
+                                         &starget,
+                                         flags);
+
+    if (0 != ret.errno) {
+        return ret.errno;
+    }
+
+    return 0;
 }
 
 int sys_socket(int domain, int type_and_flags, int proto, int *fd) {
@@ -956,9 +1077,10 @@ int sys_setitimer(int                     which,
 }
 
 int sys_mkdirat(int dirfd, const char *path, mode_t mode) {
-    struct __syscall_ret ret = __syscall(__SALERNOS_SYSCALL_MKDIRAT,
+    struct syscall_str   spath = sstr(path);
+    struct __syscall_ret ret   = __syscall(__SALERNOS_SYSCALL_MKDIRAT,
                                          dirfd,
-                                         path,
+                                         &spath,
                                          mode);
 
     if (0 != ret.errno) {
@@ -974,7 +1096,7 @@ int sys_mkdir(const char *path, mode_t mode) {
 
 int sys_pause() {
     poll(NULL, 0, -1);
-    return 0;
+    return EINTR;
 }
 
 int sys_sleep(time_t *secs, long *nanos) {

@@ -1,0 +1,31 @@
+#! /bin/sh
+
+name=xfiles
+version=0.0.20250406
+revision=1
+git_url="https://github.com/phillbush/xfiles"
+commit="c47a0d984caee93311cb081bd51a5a4a027c9f68"
+imagedeps="git"
+hostdeps="gcc pkg-config"
+deps="core-libs libx11 libxext libxft libxpm libxcursor libxrender fontconfig freetype2 imlib2 xorg-xprop xorg-xmessage xmenu dmenu xclip sed mawk xterm"
+
+configure() {
+    cp -rp "${source_dir}"/. ./
+}
+
+build() {
+    make -j${parallelism} \
+        CC=${OS_TRIPLET}-gcc \
+        CFLAGS="$TARGET_CFLAGS" \
+        PROG_CPPFLAGS="-DNOTHREADS -DNOSHEBANG -DNOCTIME -D_POSIX_C_SOURCE=200809L -D_BSD_SOURCE -D_GNU_SOURCE -D_DEFAULT_SOURCE -I. -I${sysroot_dir}${prefix}/include/freetype2" \
+        PROG_LDFLAGS="-lfontconfig -lXft -lX11 -lXext -lXcursor -lXrender -lXpm -lImlib2 -lpthread $TARGET_LDFLAGS"
+}
+
+package() {
+    mkdir -p "${dest_dir}${prefix}/bin" "${dest_dir}${prefix}/share/man/man1"
+    install -m 755 xfiles "${dest_dir}${prefix}/bin/"
+    install -m 755 examples/xfilesctl examples/xfilesopen "${dest_dir}${prefix}/bin/"
+    install -m 644 xfiles.1 "${dest_dir}${prefix}/share/man/man1/"
+
+    post_package_strip
+}

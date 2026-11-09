@@ -10,3 +10,6 @@ limine/
 netdump.dat
 *.disk
 .jinx-cache
+*.log
+*.zip
+/test-harness
