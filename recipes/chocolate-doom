@@ -1,0 +1,43 @@
+#! /bin/sh
+
+name=chocolate-doom
+version=3.1.0
+revision=1
+tarball_url="https://github.com/chocolate-doom/chocolate-doom/archive/refs/tags/chocolate-doom-${version}.tar.gz"
+tarball_blake2b="4e311985e1c20d2d5bf0cc6ef3e860c78a0d1e413ca398800bcdcf86f43727e48f1306e7e9c8878e3313e9ca2e7ba3d48eddd220ef5def06230caf32fe0890fb"
+source_hostdeps="automake autoconf libtool pkg-config"
+hostdeps="gcc automake autoconf libtool pkg-config"
+deps="core-libs sdl2-compat libpng zlib"
+rundeps="freedoom"
+
+prepare() {
+    autoreconf -fvi
+    autotools_recursive_regen
+}
+
+configure() {
+        SDL_CFLAGS="-I${sysroot_dir}${prefix}/include/SDL2 -D_REENTRANT" \
+        SDL_LIBS="-lSDL2" \
+        PNG_CFLAGS="-I${sysroot_dir}${prefix}/include/libpng16" \
+        PNG_LIBS="-lpng16 -lz" \
+    autotools_configure \
+        --disable-sdl2mixer \
+        --disable-sdl2net \
+        --disable-bash-completion \
+        --disable-doc \
+        --disable-fonts \
+        --disable-icons \
+        --without-libsamplerate \
+        --without-fluidsynth \
+        --with-libpng
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    DESTDIR="${dest_dir}" make install
+
+    post_package_strip
+}

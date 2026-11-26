@@ -104,8 +104,11 @@
 #define KBD_KEY_PAGEDOWN       109
 #define KBD_KEY_INSERT         110
 #define KBD_KEY_DELETE         111
+#define KBD_KEY_LEFTMETA       125
+#define KBD_KEY_RIGHTMETA      126
+#define KBD_KEY_COMPOSE        127
 
-#define KBD_NUM_KEYS 111
+#define KBD_NUM_KEYS 127
 
 #define KBD_KEYSTATE_PRESSED  1
 #define KBD_KEYSTATE_RELEASED 2

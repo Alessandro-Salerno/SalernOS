@@ -1,0 +1,3 @@
+prog "Terminal" app xterm -title "Terminal" -fa "DejaVu Sans Mono" -fs 12 -sl 8192 -bg "#E6EDF3" -fg "#1A2632" -cr "#2C638E" -e bash -c "cd /root; exec bash"
+prog "File Manager" folder bash -c "xrdb -merge /root/.icewm/Xresources; exec xfiles /root"
+prog "Vim" vim xterm -title "Vim" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -e vim

@@ -242,7 +242,7 @@ int sys_uname(struct utsname *buf) {
         return EFAULT;
     strcpy(buf->sysname, "salernos");
     strcpy(buf->nodename, "salernos");
-    strcpy(buf->release, "0.2.4");
+    strcpy(buf->release, "0.2.5");
     strcpy(buf->version, "amd64");
     return 0;
 }

@@ -16,6 +16,8 @@
             <Program label="Terminal Multiplexer (mtm)">cd /root &amp;&amp; xterm -title "mtm" -e mtm</Program>
         </Menu>
         <Menu label="Games">
+            <Program label="Freedoom: Phase 1">chocolate-doom -window -iwad /usr/share/games/doom/freedoom1.wad</Program>
+            <Program label="Freedoom: Phase 2">chocolate-doom -window -iwad /usr/share/games/doom/freedoom2.wad</Program>
             <Program label="LibreQuake">quakespasm -basedir /usr/share/games/quake</Program>
             <Menu label="Card Games">
                 <Program label="Canfield">canfield</Program>
@@ -44,7 +46,7 @@
         </Menu>
         <Menu label="System Information">
             <!-- Keep command output visible until the user closes the window. -->
-            <Program label="System Overview">xterm -title "System Overview" -hold -e neofetch</Program>
+            <Program label="System Overview">xterm -title "System Overview" -hold -e bash /usr/bin/neofetch</Program>
             <Program label="Kernel Information">xterm -title "Kernel Information" -hold -e uname -a</Program>
             <Program label="Disk Usage">xterm -title "Disk Usage" -hold -e df -h</Program>
             <Program label="X Settings">xterm -title "X Settings" -hold -e xset q</Program>

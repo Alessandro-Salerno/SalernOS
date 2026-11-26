@@ -33,6 +33,7 @@ build() {
     x86_64-salernos-mlibc-gcc testmouse.c -O2 -o testmouse
     x86_64-salernos-mlibc-gcc testkbd.c -O2 -o testkbd
     x86_64-salernos-mlibc-gcc testktty.c -O2 -o testktty
+    x86_64-salernos-mlibc-gcc testshm.c -O2 -o testshm
 }
 
 package() {
@@ -60,4 +61,5 @@ package() {
     cp ./testmouse "${install_dir}"
     cp ./testkbd "${install_dir}"
     cp ./testktty "${install_dir}"
+    cp ./testshm "${install_dir}"
 }

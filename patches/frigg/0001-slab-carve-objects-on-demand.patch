@@ -1,0 +1,123 @@
+--- frigg-clean/include/frg/slab.hpp
++++ frigg-workdir/include/frg/slab.hpp
+@@ -245,15 +245,24 @@
+ 	struct slab_frame : frame {
+ 		slab_frame(uintptr_t address_, size_t length_, int index_)
+ 		: frame{frame_type::slab, address_, length_},
+-				index{index_}, num_reserved{0}, available{nullptr} { }
++				index{index_}, num_reserved{0}, available{nullptr},
++				untouched{address_} { }
+ 
+ 		slab_frame(const slab_frame &) = delete;
+ 
+ 		slab_frame &operator= (const slab_frame &) = delete;
+ 
++		// Objects at or above untouched have never been handed out, so they
++		// are not linked into available; this keeps fresh slabs from being
++		// written (and faulted in) all at once.
++		bool has_free() {
++			return available || untouched < this->address + this->length;
++		}
++
+ 		const int index;
+ 		unsigned int num_reserved;
+ 		freelist *available;
++		uintptr_t untouched;
+ 		rbtree_hook partial_hook;
+ 	};
+ 
+@@ -295,6 +304,24 @@
+ 
+ 	slab_frame *_construct_slab(int index);
+ 
++	freelist *take_from_slab_(slab_frame *slb) {
++		freelist *object = slb->available;
++		if(object) {
++			FRG_ASSERT(slb->contains(object));
++			if(object->link && !slb->contains(object->link))
++				FRG_ASSERT(!"slab_pool corruption. Possible write to unallocated object");
++			slb->available = object->link;
++		}else{
++			FRG_ASSERT(slb->untouched < slb->address + slb->length);
++			if constexpr (has_poisoning)
++				_plcy.unpoison(reinterpret_cast<void *>(slb->untouched), sizeof(freelist));
++			object = new (reinterpret_cast<void *>(slb->untouched)) freelist;
++			slb->untouched += bucket_to_size(slb->index);
++		}
++		slb->num_reserved++;
++		return object;
++	}
++
+ 	bool reallocate_in_slab_(slab_frame *slb, void *p, size_t new_size) {
+ 		size_t item_size = bucket_to_size(slb->index);
+ 		FRG_ASSERT(slb->contains(p));
+@@ -328,7 +355,7 @@
+ 		auto bkt = &_bkts[slb->index];
+ 		unique_lock<Mutex> bucket_guard(bkt->bucket_mutex);
+ 		{
+-			bool reinsert_into_bucket = !slb->available;
++			bool reinsert_into_bucket = !slb->has_free();
+ 			FRG_ASSERT(slb->num_reserved);
+ 
+ 			FRG_ASSERT(!slb->available || slb->contains(slb->available));
+@@ -435,15 +462,9 @@
+ 		if(bkt->head_slb) {
+ 			auto slb = bkt->head_slb;
+ 
+-			object = slb->available;
+-			FRG_ASSERT(object);
+-			FRG_ASSERT(slb->contains(object));
+-			if(object->link && !slb->contains(object->link))
+-				FRG_ASSERT(!"slab_pool corruption. Possible write to unallocated object");
+-			slb->available = object->link;
+-			slb->num_reserved++;
++			object = take_from_slab_(slb);
+ 
+-			if(!slb->available) {
++			if(!slb->has_free()) {
+ 				bkt->partial_tree.remove(slb);
+ 				bkt->head_slb = bkt->partial_tree.first();
+ 			}
+@@ -455,13 +476,7 @@
+ 			if(!slb)
+ 				return nullptr;
+ 
+-			object = slb->available;
+-			FRG_ASSERT(object);
+-			FRG_ASSERT(slb->contains(object));
+-			if(object->link && !slb->contains(object->link))
+-				FRG_ASSERT(!"slab_pool corruption. Possible write to unallocated object");
+-			slb->available = object->link;
+-			slb->num_reserved++;
++			object = take_from_slab_(slb);
+ 
+ 			unique_lock<Mutex> tree_guard(_tree_mutex);
+ #ifdef FRG_SLAB_TRACK_REGIONS
+@@ -473,7 +488,7 @@
+ 			// Finally, re-lock the bucket to attach the new slab.
+ 			bucket_guard.lock();
+ 
+-			FRG_ASSERT(slb->available);
++			FRG_ASSERT(slb->has_free());
+ 			bkt->partial_tree.insert(slb);
+ 			if(!bkt->head_slb || slb->address < bkt->head_slb->address)
+ 				bkt->head_slb = slb;
+@@ -669,17 +684,7 @@
+ 	//if(logAllocations)
+ 	//	std::cout << "frb/slab: New area at " << area << std::endl;
+ 
+-	// Partition the slab into individual objects.
+-	freelist *first = nullptr;
+-	for(size_t off = 0; off < slb->length; off += item_size) {
+-		if constexpr (has_poisoning)
+-			_plcy.unpoison(reinterpret_cast<void *>(slb->address + off), sizeof(freelist));
+-		auto object = new (reinterpret_cast<void *>(slb->address + off)) freelist;
+-		object->link = first;
+-		first = object;
+-		//infoLogger() << "[slab] fill " << chunk << frg::endLog;
+-	}
+-	slb->available = first;
++	// Objects are carved out of the slab on demand by take_from_slab_().
+ 
+ 	return slb;
+ }

@@ -1,0 +1,41 @@
+prog "Terminal" app xterm -title "Terminal" -fa "DejaVu Sans Mono" -fs 12 -sl 8192 -bg "#E6EDF3" -fg "#1A2632" -cr "#2C638E" -e bash -c "cd /root; exec bash"
+prog "File Manager" folder bash -c "xrdb -merge /root/.icewm/Xresources; exec xfiles /root"
+separator
+menu "Editors" folder {
+    prog "Nano" file xterm -title "Nano" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -e nano
+    prog "Vim" vim xterm -title "Vim" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -e vim
+}
+menu "Development" folder {
+    prog "Python Console" app xterm -title "Python" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -e env PYTHONHASHSEED=0 python
+    prog "Terminal Multiplexer (mtm)" app xterm -title "mtm" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -e mtm
+}
+menu "Games" folder {
+    prog "Freedoom: Phase 1" app chocolate-doom -window -iwad /usr/share/games/doom/freedoom1.wad
+    prog "Freedoom: Phase 2" app chocolate-doom -window -iwad /usr/share/games/doom/freedoom2.wad
+    prog "LibreQuake" app quakespasm -basedir /usr/share/games/quake
+    menu "Card Games" folder {
+        prog "Canfield" app canfield
+        prog "FreeCell" app freecell
+        prog "Golf" app golf
+        prog "Solitaire" app solitaire
+        prog "Spider" app spider
+        prog "Thornq" app thornq
+    }
+    menu "Puzzles" folder {
+        prog "Mastermind" app mastermind
+        prog "Merlin" app merlin
+        prog "Minesweeper" bomb minesweeper
+        prog "Pegged" app pegged
+        prog "Penguins" app penguins
+        prog "Taipei" app taipei
+    }
+}
+menu "Desktop Utilities" folder {
+    prog "Eyes" app xeyes
+    prog "OpenGL Gears" app glxgears
+    prog "X Event Viewer" app xev
+}
+menu "System Information" folder {
+    prog "System Overview" about xterm -title "System Overview" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -hold -e bash /usr/bin/neofetch
+    prog "Disk Usage" app xterm -title "Disk Usage" -fa "DejaVu Sans Mono" -fs 12 -bg "#E6EDF3" -fg "#1A2632" -hold -e df -h
+}

@@ -61,6 +61,7 @@
 #define __SALERNOS_SYSCALL_RENAMEAT      57
 #define __SALERNOS_SYSCALL_MOUNT         58
 #define __SALERNOS_SYSCALL_UMOUNT2       59
+#define __SALERNOS_SYSCALL_UTIMENSAT     60
 
 struct __syscall_ret {
     uint64_t ret;

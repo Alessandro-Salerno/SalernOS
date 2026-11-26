@@ -1,0 +1,21 @@
+#!/bin/sh
+
+name=freedoom
+version=0.13.0
+revision=1
+allow_network=yes
+imagedeps="curl unzip"
+
+build() {
+    curl -Lo freedoom.zip "https://github.com/freedoom/freedoom/releases/download/v${version}/freedoom-${version}.zip"
+    echo "cc2c87f7cebe1405942416d5f4ebd697fab9eb030c38fadd4282f41c2dde3cce8781c1693a54670b2c9e946d8b088de686aa7d5b023b99d75799dce2002ddbe8  freedoom.zip" | b2sum -c
+    rm -rf freedoom-${version}
+    unzip -q freedoom.zip
+}
+
+package() {
+    mkdir -p "${dest_dir}${prefix}"/share/games/doom
+    cp freedoom-${version}/freedoom1.wad freedoom-${version}/freedoom2.wad "${dest_dir}${prefix}"/share/games/doom/
+    mkdir -p "${dest_dir}${prefix}"/share/doc/freedoom
+    cp freedoom-${version}/COPYING.txt freedoom-${version}/CREDITS.txt freedoom-${version}/README.html "${dest_dir}${prefix}"/share/doc/freedoom/
+}

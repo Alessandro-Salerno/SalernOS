@@ -98,6 +98,43 @@ diff -urN --no-dereference mlibc-clean/options/ansi/generic/stdio.cpp mlibc-work
  			case 'n': {
  				int *typed_dest = (int *)dest;
  				if (typed_dest)
+diff -urN --no-dereference mlibc-clean/options/ansi/generic/wchar.cpp mlibc-workdir/options/ansi/generic/wchar.cpp
+--- mlibc-clean/options/ansi/generic/wchar.cpp
++++ mlibc-workdir/options/ansi/generic/wchar.cpp
+@@ -124,9 +124,13 @@
+ 		__builtin_unreachable();
+ 	} else {
+ 		size_t n = wseq.it - wcs;
+-		if (n < wc_limit) // Null-terminate resulting wide string.
+-			wcs[n] = 0;
+-		*mbsp = nullptr;
++		if (nseq.it != *mbsp && !nseq.it[-1]) {
++			if (n < wc_limit) // Null-terminate resulting wide string.
++				wcs[n] = 0;
++			*mbsp = nullptr;
++		} else {
++			*mbsp = nseq.it;
++		}
+ 		return n;
+ 	}
+ }
+@@ -161,9 +165,13 @@
+ 		__builtin_unreachable();
+ 	} else {
+ 		size_t n = wseq.it - wcs;
+-		if (n < wc_limit) // Null-terminate resulting wide string.
+-			wcs[n] = 0;
+-		*mbsp = nullptr;
++		if (nseq.it != *mbsp && !nseq.it[-1]) {
++			if (n < wc_limit) // Null-terminate resulting wide string.
++				wcs[n] = 0;
++			*mbsp = nullptr;
++		} else {
++			*mbsp = nseq.it;
++		}
+ 		return n;
+ 	}
+ }
 diff -urN --no-dereference mlibc-clean/options/posix/generic/netdb.cpp mlibc-workdir/options/posix/generic/netdb.cpp
 --- mlibc-clean/options/posix/generic/netdb.cpp
 +++ mlibc-workdir/options/posix/generic/netdb.cpp
@@ -159,7 +196,24 @@ diff -urN --no-dereference mlibc-clean/options/posix/generic/unistd.cpp mlibc-wo
  }
  
  int fsync(int fd) {
-@@ -580,6 +579,8 @@
+@@ -571,15 +570,22 @@
+ 	return -1;
+ }
+ 
+-int nice(int) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++int nice(int incr) {
++	errno = 0;
++	int prio = getpriority(PRIO_PROCESS, 0);
++	if(prio == -1 && errno)
++		return -1;
++	if(setpriority(PRIO_PROCESS, 0, prio + incr))
++		return -1;
++	return prio + incr;
+ }
+ 
+ long pathconf(const char *, int name) {
  	switch (name) {
  	case _PC_NAME_MAX:
  		return NAME_MAX;
@@ -168,7 +222,7 @@ diff -urN --no-dereference mlibc-clean/options/posix/generic/unistd.cpp mlibc-wo
  	default:
  		mlibc::infoLogger() << "missing pathconf() entry " << name << frg::endlog;
  		errno = EINVAL;
-@@ -1068,7 +1069,11 @@
+@@ -1068,7 +1074,11 @@
  }
  
  int close(int fd) {

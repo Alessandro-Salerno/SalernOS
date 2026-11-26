@@ -5,7 +5,7 @@ env SHELL /usr/bin/bash
 env DISPLAY :0
 
 enable $OPT_CLEAR
-tty /dev/tty1 $TTY_GFX_MODE /usr/bin/bash --noediting /root/.xinit :1 icewm
+tty /dev/tty1 $TTY_GFX_MODE /usr/bin/bash --noediting /root/.xinit :1 icewm-session
 tty /dev/tty2 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty3 $TTY_TEXT_MODE /usr/bin/bash
 tty /dev/tty4 $TTY_TEXT_MODE /usr/bin/bash

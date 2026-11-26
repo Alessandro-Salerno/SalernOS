@@ -929,6 +929,26 @@ int sys_rmdir(const char *path) {
     return sys_unlinkat(AT_FDCWD, path, AT_REMOVEDIR);
 }
 
+int sys_utimensat(int                   dirfd,
+                  const char           *pathname,
+                  const struct timespec times[2],
+                  int                   flags) {
+    // futimens passes no path, which the kernel reads as dirfd itself
+    if (NULL == pathname) {
+        flags |= AT_EMPTY_PATH;
+    }
+
+    struct syscall_str   spath = sstr(pathname);
+    struct __syscall_ret ret   = __syscall(
+        __SALERNOS_SYSCALL_UTIMENSAT, dirfd, &spath, times, flags);
+
+    if (0 != ret.errno) {
+        return ret.errno;
+    }
+
+    return 0;
+}
+
 int sys_mount(const char   *source,
               const char   *target,
               const char   *fstype,

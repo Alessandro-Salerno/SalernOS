@@ -1,0 +1,100 @@
+ThemeDescription="Glacier: cold steel colors over a tiled desktop"
+ThemeAuthor="SalernOS"
+Look=win95
+TitleBarHeight=24
+TitleBarJustify=0
+TitleBarHorzOffset=4
+TitleButtonsRight="xmi"
+TitleButtonsSupported="xmis"
+BorderSizeX=4
+BorderSizeY=4
+DlgBorderSizeX=3
+DlgBorderSizeY=3
+CornerSizeX=24
+CornerSizeY=24
+MenuIconSize=16
+SmallIconSize=16
+LargeIconSize=32
+TaskBarClockLeds=0
+
+TitleFontNameXft="DejaVu Sans:size=11:bold"
+MenuFontNameXft="DejaVu Sans:size=11"
+StatusFontNameXft="DejaVu Sans Mono:size=11"
+QuickSwitchFontNameXft="DejaVu Sans:size=11"
+NormalButtonFontNameXft="DejaVu Sans:size=11"
+ActiveButtonFontNameXft="DejaVu Sans:size=11:bold"
+NormalTaskBarFontNameXft="DejaVu Sans:size=11"
+ActiveTaskBarFontNameXft="DejaVu Sans:size=11:bold"
+NormalWorkspaceFontNameXft="DejaVu Sans:size=10"
+ActiveWorkspaceFontNameXft="DejaVu Sans:size=10:bold"
+MinimizedWindowFontNameXft="DejaVu Sans:size=10"
+ListBoxFontNameXft="DejaVu Sans:size=11"
+ToolTipFontNameXft="DejaVu Sans:size=10"
+ClockFontNameXft="DejaVu Sans:size=11"
+ApmFontNameXft="DejaVu Sans:size=10"
+InputFontNameXft="DejaVu Sans Mono:size=11"
+LabelFontNameXft="DejaVu Sans:size=11"
+
+ColorDialog="rgb:C8/D2/DC"
+ColorNormalBorder="rgb:C8/D2/DC"
+ColorActiveBorder="rgb:C8/D2/DC"
+ColorNormalButton="rgb:C8/D2/DC"
+ColorNormalButtonText="rgb:0E/1A/26"
+ColorActiveButton="rgb:DC/E4/EB"
+ColorActiveButtonText="rgb:0E/1A/26"
+ColorNormalTitleButton="rgb:C8/D2/DC"
+ColorNormalTitleButtonText="rgb:0E/1A/26"
+ColorActiveTitleButton="rgb:C8/D2/DC"
+ColorActiveTitleButtonText="rgb:0E/1A/26"
+ColorNormalTitleBar="rgb:85/96/A8"
+ColorNormalTitleBarText="rgb:E4/EA/F0"
+ColorActiveTitleBar="rgb:1F/45/6B"
+ColorActiveTitleBarText="rgb:F4/F8/FB"
+ColorNormalMenu="rgb:DA/E1/E8"
+ColorNormalMenuItemText="rgb:12/1E/2A"
+ColorActiveMenuItem="rgb:2C/63/8E"
+ColorActiveMenuItemText="rgb:FF/FF/FF"
+ColorDisabledMenuItemText="rgb:86/93/A0"
+ColorDisabledMenuItemShadow="rgb:F2/F6/F9"
+ColorMoveSizeStatus="rgb:DA/E1/E8"
+ColorMoveSizeStatusText="rgb:12/1E/2A"
+ColorQuickSwitch="rgb:DA/E1/E8"
+ColorQuickSwitchText="rgb:12/1E/2A"
+ColorQuickSwitchActive="rgb:2C/63/8E"
+ColorDefaultTaskBar="rgb:C8/D2/DC"
+ColorNormalTaskBarApp="rgb:C8/D2/DC"
+ColorNormalTaskBarAppText="rgb:12/1E/2A"
+ColorActiveTaskBarApp="rgb:E9/EF/F4"
+ColorActiveTaskBarAppText="rgb:0B/16/22"
+ColorMinimizedTaskBarApp="rgb:B6/C2/CE"
+ColorMinimizedTaskBarAppText="rgb:4A/58/68"
+ColorInvisibleTaskBarApp="rgb:B6/C2/CE"
+ColorInvisibleTaskBarAppText="rgb:6A/78/88"
+ColorNormalWorkspaceButton="rgb:C8/D2/DC"
+ColorNormalWorkspaceButtonText="rgb:12/1E/2A"
+ColorActiveWorkspaceButton="rgb:2C/63/8E"
+ColorActiveWorkspaceButtonText="rgb:FF/FF/FF"
+ColorScrollBar="rgb:E1/E7/ED"
+ColorScrollBarSlider="rgb:C8/D2/DC"
+ColorScrollBarButton="rgb:C8/D2/DC"
+ColorScrollBarArrow="rgb:12/1E/2A"
+ColorScrollBarInactiveArrow="rgb:86/93/A0"
+ColorListBox="rgb:F4/F7/FA"
+ColorListBoxText="rgb:12/1E/2A"
+ColorListBoxSelection="rgb:2C/63/8E"
+ColorListBoxSelectionText="rgb:FF/FF/FF"
+ColorToolTip="rgb:EE/F3/F7"
+ColorToolTipText="rgb:12/1E/2A"
+ColorLabel="rgb:C8/D2/DC"
+ColorLabelText="rgb:12/1E/2A"
+ColorInput="rgb:FF/FF/FF"
+ColorInputText="rgb:12/1E/2A"
+ColorInputSelection="rgb:2C/63/8E"
+ColorInputSelectionText="rgb:FF/FF/FF"
+ColorClock="rgb:C8/D2/DC"
+ColorClockText="rgb:12/1E/2A"
+
+DesktopBackgroundColor="rgb:36/50/6A"
+DesktopBackgroundImage="/usr/share/icewm/themes/Glacier/tile.png"
+DesktopBackgroundCenter=0
+DesktopBackgroundScaled=0
