@@ -1,4 +1,5 @@
 #include <asm/ioctls.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <init/interpreter.h>
 #include <init/log.h>
@@ -12,6 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -25,19 +28,20 @@
 #define TTY_TEXT 1
 #define TTY_GFX  2
 
-static int   g_active_options = 0;
-static int   g_tty_lock       = 1;
+static int g_active_options = 0;
+static int g_tty_lock = 1;
 static pid_t g_children[20] = {0}; // TODO: arbitrary number higher than TTY_MAX
-static int   g_num_children = 0;
+static int g_num_children = 0;
 
-static struct table_entry g_values_entries[] = {
+static TableEntry g_values_entries[] = {
     {"TTY_TEXT_MODE", TYPE_INT, .value.local = (int)TTY_TEXT},
     {"TTY_GFX_MODE", TYPE_INT, .value.local = (int)TTY_GFX},
     {"OPT_CLEAR", TYPE_INT, .value.local = (int)OPT_CLEAR},
 };
-static struct table g_values = CONST_TABLE(g_values_entries);
+static Table g_values = CONST_TABLE(g_values_entries);
 
 static void handle_sigusr1(int signo) {
+    (void)signo;
     __atomic_store_n(&g_tty_lock, 0, __ATOMIC_SEQ_CST);
 }
 
@@ -47,59 +51,48 @@ static void wait_start_signal(void) {
     }
 }
 
-static int eval(void         *out,
-                enum type    *out_type,
-                struct table *table,
-                const char   *value,
-                size_t        value_len,
-                enum type     exp_type);
+// Not inlined: GCC follows a TYPE_INT lookup into the string case and warns,
+// though table_lookup only returns entries of the requested type
+__attribute__((noinline)) static int eval(Table *table, const char *value,
+                                          size_t value_len, Type exp_type,
+                                          void *out_value, Type *out_type);
 
-static int eval_entry(void *out, enum type *out_type, struct table_entry *e) {
+static int eval_entry(TableEntry *e, void *out_value, Type *out_type) {
     switch (e->type) {
-    case TYPE_STRING:
-        return eval(
-            out, out_type, NULL, e->value.ptr, strlen(e->value.ptr), e->type);
-    case TYPE_INT:
-        *(int *)out = (int)e->value.local;
-        *out_type   = e->type;
-        return EVAL_OK;
-    default:
-        return EVAL_WRONG_TYPE;
+        case TYPE_STRING:
+            return eval(NULL, e->value.ptr, strlen(e->value.ptr), e->type,
+                        out_value, out_type);
+        case TYPE_INT:
+            *(int *)out_value = (int)e->value.local;
+            *out_type = e->type;
+            return EVAL_OK;
+        default:
+            return EVAL_WRONG_TYPE;
     }
 }
 
-static int eval(void         *out,
-                enum type    *out_type,
-                struct table *table,
-                const char   *value,
-                size_t        value_len,
-                enum type     exp_type) {
-    enum type _;
-    if (NULL == out_type) {
-        out_type = &_;
-    }
+static int eval(Table *table, const char *value, size_t value_len,
+                Type exp_type, void *out_value, Type *out_type) {
+    Type _;
+    if (out_type == NULL) out_type = &_;
 
-    if ('$' == value[0]) {
-        if (NULL == table) {
-            return EVAL_NOTABLE;
-        }
+    if (value[0] == '$') {
+        if (table == NULL) return EVAL_NOTABLE;
 
-        struct table_entry e;
-        int ret = table_lookup(&e, table, &value[1], value_len - 1, exp_type);
+        TableEntry e;
+        int ret = table_lookup(table, &value[1], value_len - 1, exp_type, &e);
 
-        if (LOOKUP_FOUND == ret) {
-            return eval_entry(out, out_type, &e);
-        }
+        if (ret == LOOKUP_FOUND) return eval_entry(&e, out_value, out_type);
 
         return EVAL_NOT_RECOGNIZED;
     }
 
-    if (TYPE_STRING == exp_type) {
+    if (exp_type == TYPE_STRING) {
         char *buf = malloc(value_len + 1);
         memcpy(buf, value, value_len);
         buf[value_len] = 0;
-        *(char **)out  = buf;
-        *out_type      = TYPE_STRING;
+        *(char **)out_value = buf;
+        *out_type = TYPE_STRING;
         return EVAL_OK;
     }
 
@@ -107,89 +100,59 @@ static int eval(void         *out,
     return EVAL_NOT_RECOGNIZED;
 }
 
-static int cb_env(struct directive *d) {
-    if (3 != d->num_args) {
-        return INTERPRET_ERR;
-    }
+static int cb_env(Directive *d) {
+    if (d->num_args != 3) return INTERPRET_ERR;
 
     const char *env_name, *env_value;
 
-    if (EVAL_OK != eval(&env_name,
-                        NULL,
-                        &g_values,
-                        d->args[1].str,
-                        d->args[1].len,
-                        TYPE_STRING)) {
-        IERR("unable to evaluate env name %.*s",
-             (int)d->args[1].len,
-             d->args[1].str);
+    if (eval(&g_values, d->args[1].str, d->args[1].len, TYPE_STRING, &env_name,
+             NULL) != EVAL_OK) {
+        log_err("unable to evaluate env name %.*s", (int)d->args[1].len,
+                d->args[1].str);
         return INTERPRET_ERR;
     }
 
-    if (EVAL_OK != eval(&env_value,
-                        NULL,
-                        &g_values,
-                        d->args[2].str,
-                        d->args[2].len,
-                        TYPE_STRING)) {
-        IERR("unable to evaluate env value %.*s for env %.*s",
-             (int)d->args[2].len,
-             d->args[2].str,
-             (int)d->args[1].len,
-             d->args[1].str);
+    if (eval(&g_values, d->args[2].str, d->args[2].len, TYPE_STRING, &env_value,
+             NULL) != EVAL_OK) {
+        log_err("unable to evaluate env value %.*s for env %.*s",
+                (int)d->args[2].len, d->args[2].str, (int)d->args[1].len,
+                d->args[1].str);
         return INTERPRET_ERR;
     }
 
     setenv(env_name, env_value, true);
-    ILOG("setting env %s=%s", env_name, env_value);
+    log_info("setting env %s=%s", env_name, env_value);
     return INTERPRET_OK;
 }
 
-static int cb_tty(struct directive *d) {
-    if (d->num_args < 4) {
-        return INTERPRET_ERR;
-    }
+static int cb_tty(Directive *d) {
+    if (d->num_args < 4) return INTERPRET_ERR;
 
     const char *tty_path;
-    int         tty_mode;
-    size_t      argc = d->num_args - 3;
-    char      **argv = malloc(sizeof(char *) * (argc + 1));
-    argv[argc]       = NULL;
+    int tty_mode;
+    size_t argc = d->num_args - 3;
+    char **argv = malloc(sizeof(char *) * (argc + 1));
+    argv[argc] = NULL;
 
-    if (EVAL_OK != eval(&tty_path,
-                        NULL,
-                        &g_values,
-                        d->args[1].str,
-                        d->args[1].len,
-                        TYPE_STRING)) {
-        IERR("failed to evaluate tty path %.*s",
-             (int)d->args[1].len,
-             d->args[1].str);
+    if (eval(&g_values, d->args[1].str, d->args[1].len, TYPE_STRING, &tty_path,
+             NULL) != EVAL_OK) {
+        log_err("failed to evaluate tty path %.*s", (int)d->args[1].len,
+                d->args[1].str);
         return INTERPRET_ERR;
     }
 
-    if (EVAL_OK != eval(&tty_mode,
-                        NULL,
-                        &g_values,
-                        d->args[2].str,
-                        d->args[2].len,
-                        TYPE_INT)) {
-        IERR("failed to evaluate tty mode %.*s",
-             (int)d->args[1].len,
-             d->args[1].str);
+    if (eval(&g_values, d->args[2].str, d->args[2].len, TYPE_INT, &tty_mode,
+             NULL) != EVAL_OK) {
+        log_err("failed to evaluate tty mode %.*s", (int)d->args[1].len,
+                d->args[1].str);
         return INTERPRET_ERR;
     }
 
     for (size_t i = 0; i < argc; i++) {
-        if (EVAL_OK != eval(&argv[i],
-                            NULL,
-                            &g_values,
-                            d->args[3 + i].str,
-                            d->args[3 + i].len,
-                            TYPE_STRING)) {
-            IERR("failed to evaluate command line argument %.*s",
-                 (int)d->args[3 + i].len,
-                 d->args[3 + i].str);
+        if (eval(&g_values, d->args[3 + i].str, d->args[3 + i].len, TYPE_STRING,
+                 &argv[i], NULL) != EVAL_OK) {
+            log_err("failed to evaluate command line argument %.*s",
+                    (int)d->args[3 + i].len, d->args[3 + i].str);
             return INTERPRET_ERR;
         }
     }
@@ -197,15 +160,20 @@ static int cb_tty(struct directive *d) {
     int pid = fork();
 
     if (pid < 0) {
-        IERR("failed to perform fork()");
+        log_err("failed to perform fork()");
         return INTERPRET_ERR;
     }
 
-    if (0 == pid) {
+    if (pid == 0) {
+        // init itself may still be in the devfs root
+        chdir("/");
+        // init keeps SIGUSR2 blocked until it can handle it
+        sigset_t sigusr2;
+        sigemptyset(&sigusr2);
+        sigaddset(&sigusr2, SIGUSR2);
+        sigprocmask(SIG_UNBLOCK, &sigusr2, NULL);
         int tty_fd = open(tty_path, O_RDWR);
-        if (-1 == tty_fd) {
-            exit(-1);
-        }
+        if (tty_fd == -1) exit(-1);
 
         dup2(tty_fd, STDOUT_FILENO);
         dup2(tty_fd, STDIN_FILENO);
@@ -213,23 +181,24 @@ static int cb_tty(struct directive *d) {
 
         int sid = setsid();
         ioctl(tty_fd, TIOCSCTTY, NULL);
-        ILOG("moved %s on %s to session sid=%d", argv[0], tty_path, sid);
+        log_info("moved %s on %s to session sid=%d", argv[0], tty_path, sid);
 
-        if (TTY_GFX == tty_mode) {
-            ILOG("switching tty %s to graphical mode", tty_path);
-            ioctl(tty_fd, KTTY_IOCTL_SETMODE, KTTY_MODE_GRAPHICS);
-        }
-
-        ILOG("running %s on %s", argv[0], tty_path);
+        log_info("running %s on %s", argv[0], tty_path);
 
         wait_start_signal();
 
-        if (OPT_CLEAR & g_active_options) {
+        // Only after the start signal: until then init may still write to this
+        // tty, and graphical ttys drop writes. The screen is not cleared, so
+        // that init's log is still there when the tty goes back to text
+        if (tty_mode == TTY_GFX) {
+            log_info("switching tty %s to graphical mode", tty_path);
+            ioctl(tty_fd, KTTY_IOCTL_SETMODE, KTTY_MODE_GRAPHICS);
+        } else if (g_active_options & OPT_CLEAR) {
             fprintf(stderr, "\033[2J\033[H"); // ANSI escape to clear the screen
         }
 
-        if (0 != execv(argv[0], argv)) {
-            IERR("failed to perform execl() on %s", tty_path);
+        if (execv(argv[0], argv) != 0) {
+            log_err("failed to perform execl() on %s", tty_path);
             exit(-1);
         }
     }
@@ -241,89 +210,154 @@ static int cb_tty(struct directive *d) {
     return INTERPRET_OK;
 }
 
-static int cb_enable(struct directive *d) {
-    if (2 != d->num_args) {
-        return INTERPRET_ERR;
-    }
+static int cb_enable(Directive *d) {
+    if (d->num_args != 2) return INTERPRET_ERR;
 
     int option;
 
-    if (EVAL_OK != eval(&option,
-                        NULL,
-                        &g_values,
-                        d->args[1].str,
-                        d->args[1].len,
-                        TYPE_INT)) {
-        IERR("failed to evaluate option %.*s",
-             (int)d->args[1].len,
-             d->args[1].str);
+    if (eval(&g_values, d->args[1].str, d->args[1].len, TYPE_INT, &option,
+             NULL) != EVAL_OK) {
+        log_err("failed to evaluate option %.*s", (int)d->args[1].len,
+                d->args[1].str);
         return INTERPRET_ERR;
     }
 
     g_active_options |= option;
-    ILOG("set option with id=%04x, active_options=%04x",
-         option,
-         g_active_options);
+    log_info("set option with id=%04x, active_options=%04x", option,
+             g_active_options);
     return INTERPRET_OK;
 }
 
-static struct table_entry g_directive_entries[] = {
+static int eval_string(Directive *d, size_t i, void *out_value) {
+    if (eval(&g_values, d->args[i].str, d->args[i].len, TYPE_STRING, out_value,
+             NULL) != EVAL_OK) {
+        log_err("failed to evaluate argument %.*s", (int)d->args[i].len,
+                d->args[i].str);
+        return INTERPRET_ERR;
+    }
+
+    return INTERPRET_OK;
+}
+
+static int cb_mount(Directive *d) {
+    if (d->num_args != 4) return INTERPRET_ERR;
+
+    const char *source, *target, *fstype;
+    if (eval_string(d, 1, &source) != INTERPRET_OK ||
+        eval_string(d, 2, &target) != INTERPRET_OK ||
+        eval_string(d, 3, &fstype) != INTERPRET_OK) {
+        return INTERPRET_ERR;
+    }
+
+    // The initrd has no mount points, so they are created as needed
+    if (mkdir(target, 0755) != 0 && errno != EEXIST) {
+        log_err("failed to create %s: %s", target, strerror(errno));
+        return INTERPRET_ERR;
+    }
+
+    if (mount(source, target, fstype, 0, NULL) != 0) {
+        log_err("failed to mount %s (%s) on %s: %s", source, fstype, target,
+                strerror(errno));
+        return INTERPRET_ERR;
+    }
+
+    log_info("mounted %s (%s) on %s", source, fstype, target);
+    return INTERPRET_OK;
+}
+
+static int cb_chroot(Directive *d) {
+    if (d->num_args != 2) return INTERPRET_ERR;
+
+    const char *path;
+    if (eval_string(d, 1, &path) != INTERPRET_OK) return INTERPRET_ERR;
+
+    if (chdir(path) != 0 || chroot(".") != 0) {
+        log_err("failed to change root to %s: %s", path, strerror(errno));
+        return INTERPRET_ERR;
+    }
+
+    log_info("changed root to %s", path);
+    return INTERPRET_OK;
+}
+
+static int cb_exec(Directive *d) {
+    if (d->num_args < 2) return INTERPRET_ERR;
+
+    // They wait for a SIGUSR1 that only this init would send
+    if (g_num_children != 0) {
+        log_err("exec cannot come after tty");
+        return INTERPRET_ERR;
+    }
+
+    size_t argc = d->num_args - 1;
+    char **argv = malloc(sizeof(char *) * (argc + 1));
+    if (argv == NULL) {
+        log_err("failed to allocate argv");
+        return INTERPRET_ERR;
+    }
+
+    for (size_t i = 0; i < argc; i++) {
+        if (eval_string(d, 1 + i, &argv[i]) != INTERPRET_OK) {
+            return INTERPRET_ERR;
+        }
+    }
+    argv[argc] = NULL;
+
+    log_info("executing %s", argv[0]);
+    execv(argv[0], argv);
+    log_err("failed to perform execv() on %s: %s", argv[0], strerror(errno));
+    return INTERPRET_ERR;
+}
+
+static TableEntry g_directive_entries[] = {
     {"env", TYPE_FUNCTION, .value.ptr = cb_env},
     {"tty", TYPE_FUNCTION, .value.ptr = cb_tty},
     {"enable", TYPE_FUNCTION, .value.ptr = cb_enable},
+    {"mount", TYPE_FUNCTION, .value.ptr = cb_mount},
+    {"chroot", TYPE_FUNCTION, .value.ptr = cb_chroot},
+    {"exec", TYPE_FUNCTION, .value.ptr = cb_exec},
 };
-static struct table g_directives = CONST_TABLE(g_directive_entries);
+static Table g_directives = CONST_TABLE(g_directive_entries);
 
-int interpret_directive(struct directive *d, size_t i, size_t n) {
-    if (0 == d->num_args) {
+int interpret_directive(Directive *d, size_t i, size_t n) {
+    if (d->num_args == 0) return INTERPRET_ERR;
+
+    log_info("processing directive %zu/%zu: %.*s", i + 1, n,
+             (int)d->args[0].len, d->args[0].str);
+
+    TableEntry drt_e;
+
+    if (table_lookup(&g_directives, d->args[0].str, d->args[0].len,
+                     TYPE_FUNCTION, &drt_e) == LOOKUP_NOT_FOUND) {
+        log_err("%.*s is not a known directive", (int)d->args[0].len,
+                d->args[0].str);
         return INTERPRET_ERR;
     }
 
-    ILOG("processing directive %zu/%zu: %.*s",
-         i + 1,
-         n,
-         (int)d->args[0].len,
-         d->args[0].str);
-
-    struct table_entry drt_e;
-
-    if (LOOKUP_NOT_FOUND == table_lookup(&drt_e,
-                                         &g_directives,
-                                         d->args[0].str,
-                                         d->args[0].len,
-                                         TYPE_FUNCTION)) {
-        IERR("%.*s is not a known directive",
-             (int)d->args[0].len,
-             d->args[0].str);
-        return INTERPRET_ERR;
-    }
-
-    int (*cb)(struct directive *) = drt_e.value.ptr;
+    int (*cb)(Directive *) = drt_e.value.ptr;
     return cb(d);
 }
 
-int interpret_config(struct directive *directives, size_t num_directives) {
-    ILOG("setting signal handler for SIGUSR1");
+int interpret_config(Directive *directives, size_t num_directives) {
+    log_info("setting signal handler for SIGUSR1");
     struct sigaction act;
     memset(&act, 0, sizeof(struct sigaction));
     act.sa_handler = handle_sigusr1;
-    if (0 != sigaction(SIGUSR1, &act, NULL)) {
-        IERR("failed to perform sigaction() for SIGUSR1");
+    if (sigaction(SIGUSR1, &act, NULL) != 0) {
+        log_err("failed to perform sigaction() for SIGUSR1");
         exit(-1);
     }
 
     for (size_t i = 0; i < num_directives; i++) {
-        if (INTERPRET_OK !=
-            interpret_directive(&directives[i], i, num_directives)) {
+        if (interpret_directive(&directives[i], i, num_directives) !=
+            INTERPRET_OK) {
             return INTERPRET_ERR;
         }
     }
 
     // Notify all children that they can start
-    ILOG("sending SIGUSR1 to all children");
-    for (int i = 0; i < g_num_children; i++) {
-        kill(g_children[i], SIGUSR1);
-    }
+    log_info("sending SIGUSR1 to all children");
+    for (int i = 0; i < g_num_children; i++) kill(g_children[i], SIGUSR1);
 
     return INTERPRET_OK;
 }

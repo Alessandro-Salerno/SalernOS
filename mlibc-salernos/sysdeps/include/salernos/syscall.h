@@ -62,6 +62,11 @@
 #define __SALERNOS_SYSCALL_MOUNT         58
 #define __SALERNOS_SYSCALL_UMOUNT2       59
 #define __SALERNOS_SYSCALL_UTIMENSAT     60
+#define __SALERNOS_SYSCALL_SYNC          61
+#define __SALERNOS_SYSCALL_FCHDIR        62
+#define __SALERNOS_SYSCALL_CHROOT        63
+#define __SALERNOS_SYSCALL_PREADV        64
+#define __SALERNOS_SYSCALL_PWRITEV       65
 
 struct __syscall_ret {
     uint64_t ret;

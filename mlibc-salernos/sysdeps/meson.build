@@ -18,6 +18,7 @@ libc_sources += files(
 	'generic/stubs.cpp',
 	'generic/thread.cpp',
 	'generic/mntent.cpp',
+	'generic/mount.cpp',
 	'generic/thread.S',
 	'x86_64/sigrestorer.S',
 )
@@ -106,6 +107,7 @@ if not no_headers
 		'include/salernos/kbd.h',
 		'include/salernos/mouse.h',
 		'include/salernos/devprofile.h',
+		'include/salernos/devpower.h',
 		'include/salernos/syscall_str.h',
 		subdir: 'salernos',
 	)

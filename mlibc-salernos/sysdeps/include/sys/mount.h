@@ -1,6 +1,8 @@
 #ifndef _SYS_MOUNT_H
 #define _SYS_MOUNT_H
 
+#include <asm/ioctl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -37,6 +39,9 @@ extern "C" {
 #define MS_NOUSER       (1 << 31)
 
 #define MNT_FORCE 1
+
+#define BLKSSZGET    _IO(0x12, 104)
+#define BLKGETSIZE64 _IOR(0x12, 114, size_t)
 
 #ifndef __MLIBC_ABI_ONLY
 

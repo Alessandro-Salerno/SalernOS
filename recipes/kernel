@@ -17,4 +17,8 @@ build() {
 package() {
     mkdir -p "${dest_dir}/boot"
     cp ./bin/vmsalernos "${dest_dir}/boot"
+
+    # So that the system can rebuild its own kernel
+    mkdir -p "${dest_dir}/src/kernel"
+    tar -C "${source_dir}" --exclude=./.git --exclude=./.github --exclude=./bin --exclude=./obj -cf - . | tar -C "${dest_dir}/src/kernel" -xf -
 }

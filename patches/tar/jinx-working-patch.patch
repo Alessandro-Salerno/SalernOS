@@ -1,0 +1,21 @@
+diff -urN --no-dereference tar-clean/src/Makefile.am tar-workdir/src/Makefile.am
+--- tar-clean/src/Makefile.am
++++ tar-workdir/src/Makefile.am
+@@ -52,4 +52,4 @@
+ tar_LDADD = $(LIBS) ../lib/libtar.a ../gnu/libgnu.a\
+  $(LIB_ACL) $(LIB_CLOCK_GETTIME) $(LIB_EACCESS)\
+  $(LIB_GETRANDOM) $(LIB_HARD_LOCALE) $(FILE_HAS_ACL_LIB) $(LIB_MBRTOWC)\
+- $(LIB_SELINUX) $(LIB_SETLOCALE_NULL)
++ $(LIB_SELINUX) $(LIB_SETLOCALE_NULL) $(LIBICONV)
+diff -urN --no-dereference tar-clean/src/Makefile.in tar-workdir/src/Makefile.in
+--- tar-clean/src/Makefile.in
++++ tar-workdir/src/Makefile.in
+@@ -1793,7 +1793,7 @@
+ tar_LDADD = $(LIBS) ../lib/libtar.a ../gnu/libgnu.a\
+  $(LIB_ACL) $(LIB_CLOCK_GETTIME) $(LIB_EACCESS)\
+  $(LIB_GETRANDOM) $(LIB_HARD_LOCALE) $(FILE_HAS_ACL_LIB) $(LIB_MBRTOWC)\
+- $(LIB_SELINUX) $(LIB_SETLOCALE_NULL)
++ $(LIB_SELINUX) $(LIB_SETLOCALE_NULL) $(LIBICONV)
+ 
+ all: all-am
+ 

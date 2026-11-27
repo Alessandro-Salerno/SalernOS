@@ -1,0 +1,3 @@
+mount @ROOT@ /newroot ext2
+chroot /newroot
+exec /boot/init

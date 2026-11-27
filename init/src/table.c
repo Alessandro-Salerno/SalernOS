@@ -1,17 +1,14 @@
 #include <init/table.h>
 #include <string.h>
 
-int table_lookup(struct table_entry *out,
-                 struct table       *table,
-                 const char         *name,
-                 size_t              namelen,
-                 enum type           type) {
+int table_lookup(Table *table, const char *name, size_t namelen, Type type,
+                 TableEntry *out_entry) {
     for (size_t i = 0; i < table->num_entries; i++) {
-        struct table_entry entry = table->entries[i];
+        TableEntry entry = table->entries[i];
 
-        if (0 == strncmp(name, entry.name, namelen)) {
-            if (type == entry.type || TYPE_ANY == type) {
-                *out = entry;
+        if (strncmp(name, entry.name, namelen) == 0) {
+            if (entry.type == type || type == TYPE_ANY) {
+                *out_entry = entry;
                 return LOOKUP_FOUND;
             }
         }

@@ -1,0 +1,185 @@
+#!/usr/bin/bash
+# Installs the running system on an existing EFI system partition and root
+# partition. What gets installed comes from /install-template (see its README)
+
+set -eo pipefail
+shopt -s globstar nullglob dotglob
+
+TEMPLATE=${TEMPLATE:-/install-template}
+MNT=/mnt/salernos-install
+# Limine looks for its configuration in these places, on every volume
+LIMINE_CONFS="/limine.conf /limine/limine.conf /boot/limine.conf /boot/limine/limine.conf /EFI/BOOT/limine.conf"
+export MTOOLS_SKIP_CHECK=1
+
+die() {
+    echo "salernos-install: $*" >&2
+    exit 1
+}
+
+usage() {
+    echo "usage: salernos-install [-y] [--format-esp] esp-partition root-partition" >&2
+    echo "  the root partition is formatted as ext2, the ESP only with --format-esp" >&2
+    exit 1
+}
+
+yes=0
+format_esp=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -y) yes=1 ;;
+        --format-esp) format_esp=1 ;;
+        -h | --help) usage ;;
+        -*) die "unknown option $1" ;;
+        *) break ;;
+    esac
+    shift
+done
+[ $# -eq 2 ] || usage
+esp=$1
+root=$2
+
+for d in "$esp" "$root"; do
+    [ -b "$d" ] || die "$d is not a block device"
+    # Whole disks have no partition number, and formatting one would wipe its
+    # partition table
+    [[ $(basename "$d") =~ p[0-9]+$ ]] || die "$d is not a partition"
+done
+[ "$esp" != "$root" ] || die "the ESP and the root must be different partitions"
+[[ $root == /dev/* ]] || die "$root must be under /dev"
+[ -d "$TEMPLATE" ] || die "$TEMPLATE does not exist"
+if [ $format_esp = 0 ] && ! minfo -i "$esp" >/dev/null 2>&1; then
+    die "$esp is not FAT, pass --format-esp to format it"
+fi
+
+echo "This will:"
+[ $format_esp = 1 ] && echo "  - format $esp as FAT32, destroying everything on it"
+echo "  - format $root as ext2, destroying everything on it"
+echo "  - copy the running system to $root"
+echo "  - add SalernOS to $esp without removing anything else"
+if [ $yes = 0 ]; then
+    read -r -p "Type yes to continue: " answer
+    [ "$answer" = yes ] || die "aborted"
+fi
+
+work=$(mktemp -d /tmp/salernos-install.XXXXXX)
+cleanup() {
+    umount "$MNT" 2>/dev/null || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+esp_exists() {
+    mdir -i "$esp" "::$1" >/dev/null 2>&1
+}
+
+esp_mkdir() {
+    local path=
+    local part
+    IFS=/ read -r -a parts <<<"${1#/}"
+    for part in "${parts[@]}"; do
+        path=$path/$part
+        esp_exists "$path" || mmd -i "$esp" "::$path"
+    done
+}
+
+esp_copy() {
+    esp_mkdir "$(dirname "$2")"
+    mcopy -o -i "$esp" "$1" "::$2"
+}
+
+# ROOT
+
+echo "formatting $root"
+# Its warning about the missing mtab is noise, the confirmation covers that
+if ! mke2fs -q -F -t ext2 -L salernos-root "$root" 2>"$work/mke2fs.log"; then
+    cat "$work/mke2fs.log" >&2
+    die "could not format $root"
+fi
+mkdir -p "$MNT"
+mount -t ext2 "$root" "$MNT"
+
+echo "copying the system to $root"
+for entry in /*; do
+    case "$entry" in
+        /dev | /tmp | /mnt | /newroot) ;;
+        *) cp -a "$entry" "$MNT/" ;;
+    esac
+done
+mkdir -p "$MNT/dev" "$MNT/mnt"
+mkdir -p -m 1777 "$MNT/tmp"
+tar -C "$TEMPLATE/root" -chf - . | tar -C "$MNT" -xf -
+
+# SMALL INITRD
+
+echo "building the initrd"
+mkdir "$work/initrd"
+tar -C "$TEMPLATE/initrd" -chf - . | tar -C "$work/initrd" -xf -
+# init looks devices up relative to devfs
+sed -i "s|@ROOT@|${root#/dev/}|g" "$work/initrd/boot/initcfg"
+tar -C "$work/initrd" -cf "$work/initrd.tar" .
+
+# ESP
+
+if [ $format_esp = 1 ]; then
+    echo "formatting $esp"
+    mkfs.fat -F 32 -n SALERNOSEFI "$esp" >/dev/null
+fi
+
+echo "copying the boot files to $esp"
+for f in "$TEMPLATE/esp"/**; do
+    rel=${f#"$TEMPLATE/esp"}
+    if [ -d "$f" ]; then
+        esp_mkdir "$rel"
+    else
+        esp_copy "$f" "$rel"
+    fi
+done
+esp_copy "$work/initrd.tar" /salernos/initrd
+
+# The fallback path is the only one firmware finds without a boot entry, so it
+# is only taken when nothing else lives there
+efi_dir=/EFI/BOOT
+if esp_exists /EFI/BOOT/BOOTX64.EFI; then
+    mcopy -n -i "$esp" ::/EFI/BOOT/BOOTX64.EFI "$work/current.efi"
+    if grep -q "limine:config:" "$work/current.efi"; then
+        efi_dir=
+        echo "keeping the Limine already in \\EFI\\BOOT"
+    else
+        efi_dir=/EFI/salernos
+    fi
+fi
+if [ -n "$efi_dir" ]; then
+    esp_copy "$TEMPLATE/efi/BOOTX64.EFI" "$efi_dir/BOOTX64.EFI"
+fi
+
+found=0
+for conf in $LIMINE_CONFS; do
+    esp_exists "$conf" || continue
+    found=1
+    mcopy -n -i "$esp" "::$conf" "$work/limine.conf"
+    sed -i '/^# BEGIN salernos-install$/,/^# END salernos-install$/d' "$work/limine.conf"
+    {
+        echo "# BEGIN salernos-install"
+        cat "$TEMPLATE/limine-entry.conf"
+        echo "# END salernos-install"
+    } >>"$work/limine.conf"
+    esp_copy "$work/limine.conf" "$conf"
+    echo "added SalernOS to $conf"
+done
+if [ $found = 0 ]; then
+    {
+        cat "$TEMPLATE/limine-header.conf"
+        echo "# BEGIN salernos-install"
+        cat "$TEMPLATE/limine-entry.conf"
+        echo "# END salernos-install"
+    } >"$work/limine.conf"
+    esp_copy "$work/limine.conf" /limine/limine.conf
+fi
+
+sync
+umount "$MNT"
+echo "SalernOS is installed"
+if [ "$efi_dir" = /EFI/salernos ]; then
+    echo "Another bootloader owns \\EFI\\BOOT\\BOOTX64.EFI, so add a boot entry"
+    echo "for \\EFI\\salernos\\BOOTX64.EFI from your firmware settings"
+fi

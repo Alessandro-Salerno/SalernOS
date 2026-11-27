@@ -6,37 +6,33 @@
 #define LOOKUP_FOUND     0
 #define LOOKUP_NOT_FOUND -1
 
-#define CONST_TABLE(array)                                        \
-    (struct table) {                                              \
-        .entries     = array,                                     \
-        .num_entries = sizeof(array) / sizeof(struct table_entry) \
+#define CONST_TABLE(array)                                                  \
+    (Table) {                                                               \
+        .entries = array, .num_entries = sizeof(array) / sizeof(TableEntry) \
     }
 
-enum type {
+typedef enum Type {
     TYPE_INT,
     TYPE_STRING,
     TYPE_FUNCTION,
     TYPE_ANY,
     TYPE_UNDEF,
     TYPE_ENTRY,
-};
+} Type;
 
-struct table_entry {
+typedef struct TableEntry {
     const char *name;
-    enum type   type;
+    Type type;
     union {
         uintmax_t local;
-        void     *ptr;
+        void *ptr;
     } value;
-};
+} TableEntry;
 
-struct table {
-    struct table_entry *entries;
-    size_t              num_entries;
-};
+typedef struct Table {
+    TableEntry *entries;
+    size_t num_entries;
+} Table;
 
-int table_lookup(struct table_entry *out,
-                 struct table       *table,
-                 const char         *name,
-                 size_t              namelen,
-                 enum type           type);
+int table_lookup(Table *table, const char *name, size_t namelen, Type type,
+                 TableEntry *out_entry);

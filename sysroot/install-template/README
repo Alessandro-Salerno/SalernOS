@@ -1,0 +1,11 @@
+salernos-install builds a disk installation from this directory, following
+symlinks, so rewiring them changes what gets installed.
+
+initrd/   becomes the small initrd; @ROOT@ in boot/initcfg is replaced with
+          the root partition's device name
+esp/      copied onto the EFI system partition, replacing older copies
+efi/      the UEFI bootloader, installed as \EFI\BOOT\BOOTX64.EFI unless
+          another bootloader already lives there
+root/     copied over the new root after the running system
+limine-entry.conf   added to every Limine configuration on the ESP
+limine-header.conf  starts /limine/limine.conf when the ESP has none

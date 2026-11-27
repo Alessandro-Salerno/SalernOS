@@ -23,7 +23,8 @@ iso_root: kernel target
 kernel:
 	git clone https://github.com/Alessandro-Salerno/SalernOS-Kernel kernel
 
-iso_root/initrd:
+# The installer copies the bootloader out of the live system
+iso_root/initrd: iso_root/boot/limine iso_root/EFI/BOOT
 	$(MAKE) install_sysroot && \
 		cd iso_root/ && \
 		tar -cf ../initrd --hard-dereference . && \

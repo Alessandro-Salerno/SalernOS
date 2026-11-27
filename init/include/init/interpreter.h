@@ -6,4 +6,4 @@
 #define INTERPRET_OK  0
 #define INTERPRET_ERR -1
 
-int interpret_config(struct directive *directives, size_t num_directives);
+int interpret_config(Directive *directives, size_t num_directives);

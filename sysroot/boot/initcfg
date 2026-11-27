@@ -1,3 +1,4 @@
+mount devfs /dev devfs
 env TERM linux
 env HOME /root
 env PATH /bin:/usr/bin:/usr/local/bin:/usr/sbin:/usr/local/sbin

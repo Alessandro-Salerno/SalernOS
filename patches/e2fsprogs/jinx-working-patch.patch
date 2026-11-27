@@ -1,0 +1,27 @@
+diff -urN --no-dereference e2fsprogs-clean/lib/ext2fs/getsectsize.c e2fsprogs-workdir/lib/ext2fs/getsectsize.c
+--- e2fsprogs-clean/lib/ext2fs/getsectsize.c
++++ e2fsprogs-workdir/lib/ext2fs/getsectsize.c
+@@ -33,6 +33,10 @@
+ #include <sys/ioctl.h>
+ #include <linux/fd.h>
+ #endif
++#ifdef HAVE_SYS_MOUNT_H
++#include <sys/ioctl.h>
++#include <sys/mount.h>
++#endif
+ 
+ #if defined(__linux__) && defined(_IO)
+ #if !defined(BLKSSZGET)
+diff -urN --no-dereference e2fsprogs-clean/lib/ext2fs/getsize.c e2fsprogs-workdir/lib/ext2fs/getsize.c
+--- e2fsprogs-clean/lib/ext2fs/getsize.c
++++ e2fsprogs-workdir/lib/ext2fs/getsize.c
+@@ -31,6 +31,9 @@
+ #ifdef HAVE_SYS_IOCTL_H
+ #include <sys/ioctl.h>
+ #endif
++#ifdef HAVE_SYS_MOUNT_H
++#include <sys/mount.h>
++#endif
+ #ifdef HAVE_LINUX_FD_H
+ #include <linux/fd.h>
+ #endif

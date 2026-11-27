@@ -1,0 +1,31 @@
+#! /bin/sh
+
+name=mtools
+version=4.0.48
+revision=1
+tarball_url="https://ftp.gnu.org/gnu/mtools/mtools-${version}.tar.bz2"
+tarball_blake2b="8c0b2a781b7f829d18da29ce8067fc62c20559e2ee0548bb242efc0f23cb134230e45f4467f94ecec707a5fb008e2b515a18d1e6db8cb027669042a7faa9644a"
+source_hostdeps="automake autoconf libtool pkg-config"
+hostdeps="gcc automake autoconf libtool pkg-config"
+deps="core-libs"
+
+prepare() {
+    autotools_recursive_regen
+}
+
+configure() {
+    autotools_configure \
+        --disable-floppyd \
+        --without-x \
+        LIBS=-liconv
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    DESTDIR="${dest_dir}" make install
+
+    post_package_strip
+}

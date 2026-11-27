@@ -1,0 +1,39 @@
+#! /bin/sh
+
+name=e2fsprogs
+version=1.47.1
+revision=1
+tarball_url="https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v${version}/e2fsprogs-${version}.tar.xz"
+tarball_blake2b="67924c38a6b688e0db5ee77b0e11a8b34ec602a729d48516668e9fdf7f36964c8a9369295f0313bfacdc8e5f3f5a27d79a8d99a1aca3b4fe0ced98a4db4884ea"
+source_hostdeps="automake autoconf libtool pkg-config"
+imagedeps="build-essential"
+hostdeps="gcc automake autoconf libtool pkg-config"
+deps="core-libs"
+
+prepare() {
+    autotools_recursive_regen
+}
+
+configure() {
+    autotools_configure \
+        --disable-nls \
+        --disable-fuse2fs \
+        --disable-uuidd \
+        --disable-fsck \
+        --disable-e2initrd-helper \
+        --disable-defrag \
+        --without-libarchive \
+        --without-udev-rules-dir \
+        --without-crond-dir \
+        --without-systemd-unit-dir
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    DESTDIR="${dest_dir}" make install
+
+    post_package_strip
+}

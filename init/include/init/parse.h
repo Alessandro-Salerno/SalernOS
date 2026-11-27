@@ -5,14 +5,15 @@
 #define PARSE_OK  0
 #define PARSE_ERR -1
 
-struct directive_arg {
+typedef struct DirectiveArg {
     const char *str;
-    size_t      len;
-};
+    size_t len;
+} DirectiveArg;
 
-struct directive {
-    struct directive_arg *args;
-    size_t                num_args;
-};
+typedef struct Directive {
+    DirectiveArg *args;
+    size_t num_args;
+} Directive;
 
-int parse_config(struct directive **out, size_t *out_num, const char *config);
+int parse_config(const char *config, Directive **out_directives,
+                 size_t *out_num_directives);

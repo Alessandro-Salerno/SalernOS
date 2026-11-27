@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Asks init to shut the system down, the same request the power button makes
+if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != now ]; }; then
+    echo "usage: shutdown [now]" >&2
+    exit 1
+fi
+kill -USR2 1

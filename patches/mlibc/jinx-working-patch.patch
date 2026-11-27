@@ -17,7 +17,33 @@ diff -urN --no-dereference mlibc-clean/meson.build mlibc-workdir/meson.build
 diff -urN --no-dereference mlibc-clean/options/ansi/generic/stdio.cpp mlibc-workdir/options/ansi/generic/stdio.cpp
 --- mlibc-clean/options/ansi/generic/stdio.cpp
 +++ mlibc-workdir/options/ansi/generic/stdio.cpp
-@@ -731,6 +731,80 @@
+@@ -8,6 +8,7 @@
+ #include <wchar.h>
+ #include <ctype.h>
+ #include <limits.h>
++#include <unistd.h>
+ 
+ #include <abi-bits/fcntl.h>
+ 
+@@ -244,8 +245,15 @@
+ }
+ 
+ FILE *tmpfile(void) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++	char path[] = "/tmp/tmpfile.XXXXXX";
++	int fd = mkstemp(path);
++	if(fd < 0)
++		return nullptr;
++	unlink(path);
++	FILE *file = fdopen(fd, "w+");
++	if(!file)
++		close(fd);
++	return file;
+ }
+ 
+ char *tmpnam(char *) {
+@@ -731,6 +739,80 @@
  				*typed_dest = (void *)(uintptr_t)res;
  				break;
  			}
@@ -98,10 +124,64 @@ diff -urN --no-dereference mlibc-clean/options/ansi/generic/stdio.cpp mlibc-work
  			case 'n': {
  				int *typed_dest = (int *)dest;
  				if (typed_dest)
+@@ -1020,13 +1102,22 @@
+ 
+ wint_t fgetwc(FILE *) { MLIBC_STUB_BODY; }
+ wchar_t *fgetws(wchar_t *__restrict, int, FILE *__restrict) { MLIBC_STUB_BODY; }
+-wint_t fputwc(wchar_t, FILE *) { MLIBC_STUB_BODY; }
++wint_t fputwc(wchar_t wc, FILE *stream) {
++	char buf[MB_LEN_MAX];
++	mbstate_t state = {};
++	size_t len = wcrtomb(buf, wc, &state);
++	if(len == (size_t)-1)
++		return WEOF;
++	if(fwrite(buf, 1, len, stream) != len)
++		return WEOF;
++	return wc;
++}
+ int fputws(const wchar_t *__restrict, FILE *__restrict) { MLIBC_STUB_BODY; }
+ int fwide(FILE *, int) { MLIBC_STUB_BODY; }
+ wint_t getwc(FILE *) { MLIBC_STUB_BODY; }
+ wint_t getwchar(void) { MLIBC_STUB_BODY; }
+-wint_t putwc(wchar_t, FILE *) { MLIBC_STUB_BODY; }
+-wint_t putwchar(wchar_t) { MLIBC_STUB_BODY; }
++wint_t putwc(wchar_t wc, FILE *stream) { return fputwc(wc, stream); }
++wint_t putwchar(wchar_t wc) { return fputwc(wc, stdout); }
+ wint_t ungetwc(wint_t, FILE *) { MLIBC_STUB_BODY; }
+ 
+ size_t fread(void *buffer, size_t size, size_t count, FILE *file_base) {
+diff -urN --no-dereference mlibc-clean/options/ansi/generic/string.cpp mlibc-workdir/options/ansi/generic/string.cpp
+--- mlibc-clean/options/ansi/generic/string.cpp
++++ mlibc-workdir/options/ansi/generic/string.cpp
+@@ -310,7 +310,15 @@
+ }
+ 
+ size_t wcscspn(const wchar_t *, const wchar_t *) { MLIBC_STUB_BODY; }
+-wchar_t *wcspbrk(const wchar_t *, const wchar_t *) { MLIBC_STUB_BODY; }
++wchar_t *wcspbrk(const wchar_t *s, const wchar_t *accept) {
++	for(; *s; s++) {
++		for(const wchar_t *a = accept; *a; a++) {
++			if(*s == *a)
++				return (wchar_t *)s;
++		}
++	}
++	return nullptr;
++}
+ 
+ wchar_t *wcsrchr(const wchar_t *s, wchar_t c) {
+ 	const wchar_t *p;
 diff -urN --no-dereference mlibc-clean/options/ansi/generic/wchar.cpp mlibc-workdir/options/ansi/generic/wchar.cpp
 --- mlibc-clean/options/ansi/generic/wchar.cpp
 +++ mlibc-workdir/options/ansi/generic/wchar.cpp
-@@ -124,9 +124,13 @@
+@@ -2,6 +2,7 @@
+ #include <bits/ensure.h>
+ #include <errno.h>
+ #include <limits.h>
++#include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <wchar.h>
+@@ -124,9 +125,13 @@
  		__builtin_unreachable();
  	} else {
  		size_t n = wseq.it - wcs;
@@ -118,7 +198,7 @@ diff -urN --no-dereference mlibc-clean/options/ansi/generic/wchar.cpp mlibc-work
  		return n;
  	}
  }
-@@ -161,9 +165,13 @@
+@@ -161,9 +166,13 @@
  		__builtin_unreachable();
  	} else {
  		size_t n = wseq.it - wcs;
@@ -134,6 +214,26 @@ diff -urN --no-dereference mlibc-clean/options/ansi/generic/wchar.cpp mlibc-work
 +		}
  		return n;
  	}
+ }
+@@ -788,12 +797,13 @@
+ 	return 0;
+ }
+ 
+-int wcscasecmp(const wchar_t *, const wchar_t *) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++int wcscasecmp(const wchar_t *s1, const wchar_t *s2) {
++	return wcsncasecmp(s1, s2, SIZE_MAX);
+ }
+ 
+-size_t wcsnlen(const wchar_t *, size_t) {
+-	__ensure(!"Not implemented");
+-	__builtin_unreachable();
++size_t wcsnlen(const wchar_t *s, size_t maxlen) {
++	size_t len = 0;
++	while(len < maxlen && s[len])
++		len++;
++	return len;
  }
 diff -urN --no-dereference mlibc-clean/options/posix/generic/netdb.cpp mlibc-workdir/options/posix/generic/netdb.cpp
 --- mlibc-clean/options/posix/generic/netdb.cpp
